@@ -1,11 +1,12 @@
-/* WUNDERLAND TV store: all state lives in localStorage (key wunderlandtv.v1, migrated from wundertube.v1); uploaded video files live in IndexedDB. */
+/* WUNDERLAND TV store: all state lives in localStorage (key wunderlandtv.v1, copied forward from wundertube.v1; schema v2); uploaded video files live in IndexedDB. */
 (function (WT) {
-  const { uid, rng, hashStr, DAY } = WT.u;
+  const { uid, hashStr, DAY } = WT.u;
   const KEY = 'wunderlandtv.v1';
   const IDB_NAME = 'wundertube'; // kept from the pre-rename build so uploaded files stay readable
-  const OLD_KEYS = ['wundertube.v1']; // pre-rename key: copied forward once, never deleted
+  const OLD_KEYS = ['wundertube.v1']; // pre-rename key: copied forward once, never deleted (its v1 seed data is stripped below)
   try { if (!localStorage.getItem(KEY)) { for (const k of OLD_KEYS) { const old = localStorage.getItem(k); if (old) { localStorage.setItem(KEY, old); break; } } } } catch (e) { /* storage unavailable */ }
   const D = window.WT_DATA;
+  const VERSION = 2; // v2: seed videos removed; v1 data is migrated by migrateV1() below
   const BASE = Date.now();
 
   function newUser(id) {
@@ -20,24 +21,57 @@
     const users = { acc1: newUser(), acc2: newUser(), acc3: newUser() };
     users.acc1.subs = ['wl-pictures', 'hexagon', 'llama', 'signals'];
     users.acc1.bells = { 'wl-pictures': 'all', hexagon: 'all', llama: 'personalized', signals: 'personalized' };
-    users.acc1.watchLater = ['spring', 'charge', 'tacoma'];
-    users.acc1.liked = ['cam3', 'bbb'];
-    users.acc1.playlists = [{ id: 'pl_seed1', name: 'Sunday screening', desc: 'Long films for a long afternoon.', vis: 'private', items: ['sintel', 'cosmos', 'sprite'], created: BASE - 20 * DAY, updated: BASE - 2 * DAY }];
-    users.acc1.history = [
-      { id: 'cam3', t: BASE - 3 * 3600e3, pos: 150, dur: 150 },
-      { id: 'tos', t: BASE - 26 * 3600e3, pos: 240, dur: 734 },
-      { id: 'glass', t: BASE - 3 * DAY, pos: 60, dur: 193 },
-    ];
-    users.acc1.searches = ['llama', 'sintel subtitles', 'open movie'];
     users.acc2.subs = ['pearl', 'ledger', 'monolith'];
     users.acc3.subs = ['graphite', 'wl-pictures'];
-    return { v: 1, accounts, current: 'acc1', users,
+    return { v: VERSION, accounts, current: 'acc1', users,
       settings: { theme: 'pearl', autoplay: true, captions: false, speed: 1, volume: 0.8, muted: false, sidebarMini: false, reduceMotion: false, hoverPreview: true, grayscale: true, ticker: true },
       stats: {}, comments: {}, deletedComments: [], hearts: {}, pins: {}, uploads: [], notifications: [], chSubDelta: {}, channelEdits: {} };
   }
   let S;
   try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) { S = null; }
-  if (!S || S.v !== 1) S = freshState();
+  let migrated = false;
+  if (S && S.v === 1) { try { S = migrateV1(S); migrated = true; } catch (e) { S = null; } }
+  if (!S || S.v !== VERSION) S = freshState();
+  S.settings = Object.assign({}, freshState().settings, S.settings || {}); // fill any missing settings (e.g. partial/old data)
+  if (migrated) try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* storage full */ }
+  // The pre-rename key may still hold v1 seed data: strip it the same way (user-created data is kept there too).
+  for (const k of OLD_KEYS) { try { const o = JSON.parse(localStorage.getItem(k)); if (o && o.v === 1) localStorage.setItem(k, JSON.stringify(migrateV1(o))); } catch (e) { /* ignore unreadable */ } }
+
+  /* v1 → v2: the seed catalog (videos, channel playlists, generated comments) no longer exists.
+     Anything pointing at a video that is not one of the user's own uploads is seed-derived and dropped;
+     accounts, subscriptions, settings, uploads (and their IndexedDB files), user playlists and
+     comments on uploads are kept. */
+  function migrateV1(old) {
+    const up = new Set((old.uploads || []).map((u) => u.id));
+    const keepVid = (id) => up.has(id);
+    const SEED_PLAYLISTS = new Set(['pl_seed1']);
+    const SEED_SEARCHES = new Set(['llama', 'sintel subtitles', 'open movie']);
+    const comments = {};
+    for (const vid of Object.keys(old.comments || {})) if (keepVid(vid)) comments[vid] = old.comments[vid];
+    const keptCommentIds = new Set([].concat(...Object.values(comments)).map((c) => c.id));
+    const pick = (obj, ok) => Object.fromEntries(Object.entries(obj || {}).filter(([k]) => ok(k)));
+    const notifications = (old.notifications || []).filter((n) => !n.vid || keepVid(n.vid));
+    const liveNotif = new Set(notifications.map((n) => n.id));
+    const users = {};
+    for (const [id, u0] of Object.entries(old.users || {})) {
+      const u = Object.assign(newUser(), u0);
+      ['liked', 'disliked', 'watchLater', 'hidden', 'shortLikes'].forEach((k) => (u[k] = (u[k] || []).filter(keepVid)));
+      u.history = (u.history || []).filter((h) => h && keepVid(h.id));
+      u.playlists = (u.playlists || []).filter((pl) => !SEED_PLAYLISTS.has(pl.id)).map((pl) => Object.assign({}, pl, { items: (pl.items || []).filter(keepVid) }));
+      u.savedPlaylists = (u.savedPlaylists || []).filter((pid) => !String(pid).startsWith('cp-'));
+      u.searches = (u.searches || []).filter((q) => !SEED_SEARCHES.has(q));
+      u.commentVotes = pick(u.commentVotes, (cid) => keptCommentIds.has(cid));
+      u.notifRead = (u.notifRead || []).filter((nid) => liveNotif.has(nid) || (nid.startsWith('n_up_') && keepVid(nid.slice(5))));
+      users[id] = u;
+    }
+    return Object.assign({}, old, {
+      v: VERSION, users, comments, notifications,
+      stats: pick(old.stats, keepVid), pins: pick(old.pins, keepVid),
+      hearts: pick(old.hearts, (cid) => keptCommentIds.has(cid)),
+      deletedComments: (old.deletedComments || []).filter((cid) => keptCommentIds.has(cid)),
+      uploads: old.uploads || [],
+    });
+  }
   let saveT = 0;
   function save(now) {
     clearTimeout(saveT);
@@ -159,37 +193,11 @@
   function playlistsFor(chId) { return D.channelPlaylists.filter((p) => p.ch === chId).map((p) => getPlaylist(p.id)); }
 
   /* ---------- comments ---------- */
-  const seedComments = {};
-  function genComments(v) {
-    if (seedComments[v.id]) return seedComments[v.id];
-    const r = rng('c:' + v.id), N = D.commentNames, L = D.commentLines, R = D.commentReplies;
-    const ch = getChannel(v.ch); const out = [];
-    const pinTs = v.published + (0.02 + r() * 0.05) * (BASE - v.published + DAY);
-    out.push({ id: 'sc_' + v.id + '_pin', vid: v.id, parent: null, author: { name: ch.name, handle: ch.handle, mono: ch.mono, ch: ch.id }, text: D.pinnedLines[Math.floor(r() * D.pinnedLines.length)], likes: Math.round(v.likes * 0.004 + 20), ts: pinTs, pinned: true, seed: true });
-    const n = 5 + Math.floor(r() * 6);
-    const dur = v.duration || 60;
-    for (let i = 0; i < n; i++) {
-      const name = N[Math.floor(r() * N.length)];
-      const t = Math.floor(r() * dur * 0.9);
-      const text = L[Math.floor(r() * L.length)].replace('{t}', WT.u.fmtTime(t));
-      const ts = v.published + r() * (BASE - v.published);
-      const likes = Math.round(Math.pow(r(), 2.2) * v.likes * 0.01);
-      const c = { id: 'sc_' + v.id + '_' + i, vid: v.id, parent: null, author: { name: name, handle: '@' + name, mono: name.replace(/[^a-z]/gi, '').slice(0, 2).toUpperCase() }, text, likes, ts, seed: true, hearted: r() < 0.25 };
-      out.push(c);
-      const nr = r() < 0.45 ? 1 + Math.floor(r() * 3) : 0;
-      for (let j = 0; j < nr; j++) {
-        const rn = N[Math.floor(r() * N.length)];
-        out.push({ id: c.id + '_r' + j, vid: v.id, parent: c.id, author: { name: rn, handle: '@' + rn, mono: rn.replace(/[^a-z]/gi, '').slice(0, 2).toUpperCase() }, text: (r() < 0.4 ? '@' + name + ' ' : '') + R[Math.floor(r() * R.length)], likes: Math.round(r() * 40), ts: ts + r() * (BASE - ts), seed: true });
-      }
-    }
-    seedComments[v.id] = out; return out;
-  }
   function commentsFor(vid) {
     const v = getVideo(vid); if (!v) return [];
-    const base = v.seed ? genComments(v) : [];
     const mine = S.comments[vid] || [];
     const pinId = S.pins[vid];
-    return base.concat(mine).filter((c) => !S.deletedComments.includes(c.id)).map((c) => {
+    return mine.filter((c) => !S.deletedComments.includes(c.id)).map((c) => {
       const vote = U() ? U().commentVotes[c.id] || 0 : 0;
       const pinned = pinId !== undefined ? c.id === pinId : !!c.pinned;
       return Object.assign({}, c, { pinned, vote, likesShown: c.likes + (vote === 1 ? 1 : 0), hearted: c.hearted || !!S.hearts[c.id] });

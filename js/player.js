@@ -185,7 +185,7 @@
       if (cur) WT.store.setPos(cur.id, video.currentTime, video.duration);
       cur = v; viewCounted = false; lastSave = 0; loopOne = false; video.loop = false;
       chapters = parseChapters(v.desc, v.duration);
-      cues = v.captions && window.WT_CAPTIONS[v.captions] ? window.WT_CAPTIONS[v.captions] : null;
+      cues = v.captions && window.WT_CAPTIONS && window.WT_CAPTIONS[v.captions] ? window.WT_CAPTIONS[v.captions] : null;
       q('.wp-top').textContent = v.title; q('.wp-caption').classList.add('hidden');
       q('.wp-play').style.width = 0; q('.wp-buf').style.width = 0; q('.wp-gaps').innerHTML = '';
       const res = WT.store.resumePos(v.id);

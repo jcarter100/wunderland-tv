@@ -25,6 +25,7 @@
 
   /* ---------- UPLOAD ---------- */
   WT.upload = function (file) {
+    if (document.querySelector('.modal-back .up')) return; // already open
     if (!WT.ui.requireAuth('Sign in to upload videos to your channel.')) return;
     const acc = WT.store.me();
     let data = { file: null, url: '', meta: null, frames: [], thumbIdx: 0, custom: null, vis: 'public' };
@@ -106,7 +107,7 @@
   /* ---------- STUDIO ---------- */
   WT.views.studio = function (main, parts, q) {
     const acc = WT.store.me();
-    if (!acc) { main.innerHTML = `<div class="page"><div class="empty"><div class="display">Studio.</div><p>Sign in to manage your channel.</p><button class="btn solid lg" data-signin>Sign in</button></div></div>`; return; }
+    if (!acc) { main.innerHTML = `<div class="page">${WT.ui.empty({ icon: 'studio', title: 'Studio', em: 'awaits.', text: 'Sign in to upload videos and manage your channel.', actions: `<button class="btn solid lg" data-signin>${icon('user')} Sign in</button>` })}</div>`; return; }
     const tab = q.get('tab') || 'videos';
     const mine = st().uploads.filter((u) => u.owner === acc.id).map((u) => WT.store.getVideo(u.id));
     const ch = WT.store.getChannel('u:' + acc.id);
@@ -121,7 +122,7 @@
           <td>${icon(v.visibility === 'public' ? 'globe' : v.visibility === 'unlisted' ? 'link' : 'lock')} ${esc(v.visibility)}</td><td>${fmtDate(v.published)}<br><small class="muted">Published</small></td><td>${fmtFull(v.views)}</td><td>${WT.store.commentsFor(v.id).length}</td>
           <td>${v.likes + v.dislikes ? Math.round(ratio * 100) + '%' : '—'}<div class="likebar"><i style="width:${ratio * 100}%"></i></div><small class="muted">${v.likes} likes</small></td>
           <td><div class="acts"><button class="icon-btn sm" data-a="edit" title="Details">${icon('edit')}</button><a class="icon-btn sm" href="${v.short ? '#/shorts/' : '#/watch/'}${esc(v.id)}" title="View on WUNDERLAND TV">${icon('play')}</a><button class="icon-btn sm" data-a="del" title="Delete forever">${icon('trash')}</button></div></td></tr>`; }).join('')}</tbody></table></div>`
-        : `<div class="empty"><div class="display" style="font-size:64px">No ${tab} <em>yet.</em></div><p>Upload a video from your device. It is stored locally in IndexedDB and appears on your channel, in feeds and search.</p><button class="btn solid lg" data-upload>${icon('upload')} Upload videos</button></div>`}
+        : WT.ui.empty({ compact: true, icon: tab === 'shorts' ? 'shorts' : 'upload', title: 'No ' + tab, em: 'yet.', text: tab === 'shorts' ? 'Shorts are vertical or square videos up to 3 minutes. Upload one and manage it here.' : 'Upload a video from your device. It is stored locally in IndexedDB and appears on your channel, in the feed and in search.', actions: WT.ui.uploadBtn(tab === 'shorts' ? 'Upload a Short' : 'Upload videos') })}
       ${WT.footer()}</div>`;
     main.addEventListener('click', (e) => {
       const b = e.target.closest('[data-a]'); if (!b) return; const id = b.closest('tr').dataset.id; const up = st().uploads.find((u) => u.id === id);
@@ -181,7 +182,7 @@
         ${u ? `<div class="set-row"><span>Watch history<small>${u.history.length} videos</small></span><span style="display:flex;gap:6px"><button class="btn sm" data-x="pausehist">${u.historyPaused ? 'Resume' : 'Pause'}</button><button class="btn sm" data-x="clearhist">Clear</button></span></div>
         <div class="set-row"><span>Search history<small>${u.searches.length} searches</small></span><button class="btn sm" data-x="clearsearch">Clear</button></div>
         <div class="set-row"><span>“Not interested” videos<small>${u.hidden.length} hidden</small></span><button class="btn sm" data-x="unhide">Restore</button></div>` : '<p class="muted">Sign in to manage history.</p>'}</div></section>
-      <section class="set-sec"><div><h3>Data</h3><p>Reset returns WUNDERLAND TV to its seeded state. Uploaded files are removed.</p></div><div>
+      <section class="set-sec"><div><h3>Data</h3><p>Reset returns WUNDERLAND TV to its initial state (the 8 channels, no videos). Uploaded files are removed.</p></div><div>
         <div class="set-row"><span>Export my data (JSON)</span><button class="btn sm" data-x="export">${icon('download')} Export</button></div>
         <div class="set-row"><span>Reset all local data</span><button class="btn sm" data-x="reset">${icon('trash')} Reset</button></div></div></section>${WT.footer()}</div>`;
     main.addEventListener('change', (e) => {

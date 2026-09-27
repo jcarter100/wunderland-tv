@@ -15,7 +15,7 @@
     if (filter === 'channel') list = list.filter((x) => x.ch === v.ch);
     if (filter === 'related') list = list.filter((x) => x.cat === v.cat || x.tags.some((t) => v.tags.includes(t)));
     const watched = new Set(u ? u.history.map((x) => x.id) : []);
-    return list.map((x) => ({ x, s: (x.ch === v.ch ? 3 : 0) + (x.cat === v.cat ? 2 : 0) + x.tags.filter((t) => v.tags.includes(t)).length + r() * 2.5 - (watched.has(x.id) ? 1.5 : 0) + (x.src === v.src ? -2 : 0) })).sort((a, b) => b.s - a.s).slice(0, n).map((y) => y.x);
+    return list.map((x) => ({ x, s: (x.ch === v.ch ? 3 : 0) + (x.cat === v.cat ? 2 : 0) + x.tags.filter((t) => v.tags.includes(t)).length + r() * 2.5 - (watched.has(x.id) ? 1.5 : 0) })).sort((a, b) => b.s - a.s).slice(0, n).map((y) => y.x);
   };
   WT.bannerHTML = function (ch) {
     const b = ch.banner % 8; const dark = [2, 5, 6].includes(b);
@@ -45,22 +45,28 @@
     else if (cat !== 'All') list = feedOrder(list.filter((v) => v.cat === cat), cat);
     else list = feedOrder(list, 'all');
     const shorts = feedOrder(vids.filter((v) => v.short), 'shorts');
-    const tick = WT.store.allChannels().map((c) => c.name).concat(['Now streaming', 'Precision playback', 'Subtitles on selected releases', 'Where stories become systems']);
+    const tick = WT.store.allChannels().map((c) => c.name).concat(['Now open for uploads', 'Precision playback', 'Your films, your channel', 'Where stories become systems']);
     let html = st().settings.ticker ? `<div class="ticker" aria-hidden="true"><div class="ticker-track">${tick.concat(tick).map((t) => `<span>${esc(t)}</span>`).join('')}</div></div>` : '';
-    html += `<div class="chips-wrap"><div class="chips">${cats.map((c) => `<button class="chip ${c === cat ? 'on' : ''}" data-cat="${esc(c)}">${esc(c)}</button>`).join('')}</div></div>`;
-    if (!list.length) html += `<div class="empty"><div class="display">Nothing <em>yet.</em></div><p>${cat === 'Watched' ? 'Videos you watch will appear here.' : 'No videos match this filter.'}</p><a class="btn" href="#/">Back to all →</a></div>`;
+    if (vids.length) html += `<div class="chips-wrap"><div class="chips">${cats.map((c) => `<button class="chip ${c === cat ? 'on' : ''}" data-cat="${esc(c)}">${esc(c)}</button>`).join('')}</div></div>`;
+    const shortsShelf = () => `<section class="shelf"><div class="shelf-head"><h2>${icon('shorts')} Shorts</h2><a class="btn line sm" href="#/shorts">View all →</a></div><div class="shorts-row">${shorts.slice(0, 6).map((v, i) => WT.ui.scard(v, i)).join('')}</div></section>`;
+    if (!vids.length) {
+      const chans = WT.store.allChannels();
+      html += WT.ui.empty({ icon: 'play', eyebrow: 'WUNDERLAND TV', title: 'No videos', em: 'yet.', text: 'Nothing has been published here so far. Upload the first film: it plays from this device and shows up on your channel, in the feed and in search.', actions: WT.ui.uploadBtn() + (WT.store.me() ? `<a class="btn lg" href="#/channel/u:${esc(WT.store.me().id)}">${icon('user')} Your channel</a>` : '') });
+      html += `<section class="lib-sec home-channels"><div class="shelf-head"><h2>Channels</h2></div><div class="subs-strip">${chans.map((c) => `<a href="#/channel/${esc(c.id)}">${WT.ui.chHex(c, 64)}<span>${esc(c.name)}</span></a>`).join('')}</div></section>`;
+    } else if (!list.length && cat === 'All' && shorts.length) html += shortsShelf();
+    else if (!list.length) html += WT.ui.empty({ compact: true, title: 'Nothing', em: 'here.', text: cat === 'Watched' ? 'Videos you watch will appear here.' : cat === 'Recently uploaded' ? 'Nothing was uploaded in the last two weeks.' : 'No videos match this filter.', actions: '<a class="btn" href="#/">Back to all →</a>' });
     else {
       const cards = list.map((v, i) => WT.ui.card(v, i));
-      if (cat === 'All' && shorts.length) cards.splice(Math.min(8, cards.length), 0, `<section class="shelf"><div class="shelf-head"><h2>${icon('shorts')} Shorts</h2><a class="btn line sm" href="#/shorts">View all →</a></div><div class="shorts-row">${shorts.slice(0, 6).map((v, i) => WT.ui.scard(v, i)).join('')}</div></section>`);
+      if (cat === 'All' && shorts.length) cards.splice(Math.min(8, cards.length), 0, shortsShelf());
       html += `<div class="grid">${cards.join('')}</div>`;
     }
     html += footer();
     main.innerHTML = `<div class="page">${html}</div>`;
-    main.querySelector('.chips').addEventListener('click', (e) => { const c = e.target.closest('[data-cat]'); if (c) WT.go(c.dataset.cat === 'All' ? '#/' : '#/home?c=' + encodeURIComponent(c.dataset.cat)); });
+    const chipsEl = main.querySelector('.chips'); if (chipsEl) chipsEl.addEventListener('click', (e) => { const c = e.target.closest('[data-cat]'); if (c) WT.go(c.dataset.cat === 'All' ? '#/' : '#/home?c=' + encodeURIComponent(c.dataset.cat)); });
     const on = main.querySelector('.chip.on'); if (on) on.scrollIntoView({ inline: 'center', block: 'nearest' });
   };
   function footer() {
-    return `<footer class="foot"><div><b>WUNDERLAND TV</b><br>The Wunderland video platform. Demo build — all data stays in this browser.</div><div>Films: Blender Foundation open movies (CC BY), public-domain archive, CC0 samples. Credits in each description.</div><div><a href="#/settings">Settings</a> · <a href="#" data-shortcuts>Shortcuts</a></div></footer>`;
+    return `<footer class="foot"><div><b>WUNDERLAND TV</b><br>The Wunderland video platform. Demo build — all data stays in this browser.</div><div>Every video here is uploaded by its viewer and stays on that device (IndexedDB). Nothing is sent to a server.</div><div><a href="#/settings">Settings</a> · <a href="#" data-shortcuts>Shortcuts</a></div></footer>`;
   }
   WT.footer = footer;
 
@@ -153,7 +159,7 @@
       const recs = WT.recommend(v, 18, sideFilter);
       html += `<div class="upnext-head"><div class="label">Up next</div><label class="auto">Autoplay <input type="checkbox" class="switch" data-auto ${st().settings.autoplay ? 'checked' : ''}></label></div>
         <div class="side-chips">${[['all', 'All'], ['channel', 'From ' + ch.name], ['related', 'Related']].map(([k, l]) => `<button class="chip ${k === sideFilter ? 'on' : ''}" data-sf="${k}">${esc(l)}</button>`).join('')}</div>
-        ${recs.length ? recs.map((x) => WT.ui.rcard(x)).join('') : '<p class="muted">Nothing here yet.</p>'}`;
+        ${recs.length ? recs.map((x) => WT.ui.rcard(x)).join('') : `<div class="upnext-empty"><p>${sideFilter === 'all' ? 'Nothing else to watch yet.' : 'No matching videos yet.'}</p>${sideFilter === 'all' ? `<button class="btn line sm" data-upload>${icon('upload')} Upload a video</button>` : ''}</div>`}`;
       side.innerHTML = html;
       const now = side.querySelector('.plitem.now'); if (now) now.parentElement.scrollTop = now.offsetTop - now.parentElement.offsetTop - 60;
     };
@@ -171,7 +177,7 @@
     return () => { WT.off('subs', onSubs); WT.off('viewcount', onView); WT.off('autoplay', onAuto); WT.off('openchapters', onChap); document.body.classList.remove('watch-page'); WT.player.nextProvider = null; WT.player.prevProvider = null; };
   };
   function transcript(v) {
-    const cues = window.WT_CAPTIONS[v.captions] || [];
+    const cues = (window.WT_CAPTIONS || {})[v.captions] || [];
     const m = WT.ui.modal('Transcript', `<div data-seek-vid="${esc(v.id)}" style="max-height:60vh;overflow:auto">${cues.map((c) => `<div style="display:flex;gap:14px;padding:8px 0;border-bottom:1px solid var(--line)"><a class="ts" data-seek="${Math.floor(c[0])}" style="min-width:52px">${fmtTime(c[0])}</a><span>${esc(c[2])}</span></div>`).join('')}</div>`, { noFocus: true });
     m.body.addEventListener('click', (e) => { if (e.target.closest('[data-seek]')) m.close(); });
   }
@@ -218,7 +224,7 @@
     const active = Object.entries(f).filter(([k, v]) => v && !(k === 'sort' && v === 'relevance'));
     let html = `<div class="results"><div class="filters-bar"><button class="btn ${open ? 'on' : ''}" data-toggle-f>${icon('filter')} Filters${active.length ? ' (' + active.length + ')' : ''}</button>
       ${active.map(([k, v]) => `<a class="chip on" href="${link(k, v)}" style="display:inline-flex;align-items:center;gap:6px">${esc((FILTERS[k].find((x) => x[0] === v) || [])[1])} ×</a>`).join('')}
-      <span class="muted" style="margin-left:auto;font-size:12.5px">${fmtCount(vids.length + chans.length + pls.length)} results for “${esc(query)}”</span></div>`;
+      <span class="muted" style="margin-left:auto;font-size:12.5px">${(() => { const n = vids.length + chans.length + pls.length; return fmtCount(n) + (n === 1 ? ' result' : ' results'); })()} for “${esc(query)}”</span></div>`;
     if (open) html += `<div class="filters">${[['date', 'Upload date'], ['type', 'Type'], ['dur', 'Duration'], ['feat', 'Features'], ['sort', 'Sort by']].map(([k, label]) => `<div><h4>${label}</h4>${FILTERS[k].map((o) => `<button class="${f[k] === o[0] && !(k === 'sort' && o[0] === 'relevance') ? 'on' : ''}" data-href="${link(k, o[0])}">${esc(o[1])}</button>`).join('')}</div>`).join('')}</div>`;
     html += chans.map((c) => `<div class="chcard"><a class="hexwrap" href="#/channel/${esc(c.id)}">${WT.ui.chHex(c, 136)}</a><div><a href="#/channel/${esc(c.id)}"><h3>${esc(c.name)}${c.verified ? verified() : ''}</h3></a><p>${esc(c.handle)} · ${fmtCount(c.subs)} subscribers · ${WT.store.channelVideos(c.id).length} videos</p><p>${esc(c.desc.split('\n')[0])}</p></div><div>${WT.ui.subBtn(c.id)}</div></div>`).join('');
     html += pls.map((p) => `<div class="hcard">${(() => { const fv = WT.store.getVideo(p.items[0]); return `<div class="plcard" style="animation:none"><div class="stack"><a class="thumb" href="#/playlist/${esc(p.id)}">${fv ? `<img src="${esc(fv.thumb)}" alt="">` : ''}<span class="count">${icon('playlist')}${p.items.length} videos</span></a></div></div>`; })()}<div><a href="#/playlist/${esc(p.id)}"><h3>${esc(p.name)}</h3></a><div class="meta">${esc(p.channel ? p.channel.name : p.owner ? p.owner.name : '')} · Playlist</div><div class="snip" style="margin-top:10px">${esc(p.desc || '')}</div><p><a class="btn line sm" href="#/playlist/${esc(p.id)}" style="margin-top:12px">View full playlist</a></p></div></div>`).join('');
@@ -227,7 +233,7 @@
     html += longs.slice(0, 3).map((v) => WT.ui.hcard(v, { tags: true })).join('');
     if (shorts && shorts.length) html += `<section class="shelf" style="margin:10px 0 30px"><div class="shelf-head"><h2>${icon('shorts')} Shorts</h2></div><div class="shorts-row">${shorts.slice(0, 5).map((v, i) => WT.ui.scard(v, i)).join('')}</div></section>`;
     html += longs.slice(3).map((v) => WT.ui.hcard(v, { tags: true })).join('');
-    if (!vids.length && !chans.length && !pls.length) html += `<div class="empty"><div class="display">No <em>results.</em></div><p>Try different keywords, or remove search filters.</p>${active.length ? `<a class="btn" href="#/results?q=${encodeURIComponent(query)}">Clear filters</a>` : ''}</div>`;
+    if (!vids.length && !chans.length && !pls.length) html += WT.ui.empty({ icon: 'search', title: 'No', em: 'results.', text: `Nothing matches “${esc(query)}”${active.length ? ' with these filters' : ''}. Try different keywords${active.length ? ', or clear the filters' : ''}.`, actions: active.length ? `<a class="btn" href="#/results?q=${encodeURIComponent(query)}">Clear filters</a>` : `<a class="btn" href="#/">Back to home →</a>` });
     main.innerHTML = `<div class="page">${html}</div></div>`;
     main.querySelector('[data-toggle-f]').onclick = () => { const n = new URLSearchParams(q); if (open) n.delete('f'); else n.set('f', '1'); WT.go('#/results?' + n.toString()); };
     main.addEventListener('click', (e) => { const b = e.target.closest('[data-href]'); if (b) WT.go(b.dataset.href); });
@@ -248,10 +254,12 @@
     let body = '';
     const sorted = (list) => { const l = list.slice(); if (sort === 'popular') l.sort((a, b) => b.views - a.views); else if (sort === 'oldest') l.sort((a, b) => a.published - b.published); else l.sort((a, b) => b.published - a.published); return l; };
     const sortChips = (t) => `<div class="chips" style="padding-top:0">${[['latest', 'Latest'], ['popular', 'Popular'], ['oldest', 'Oldest']].map(([k, l]) => `<a class="chip ${sort === k ? 'on' : ''}" href="#/channel/${esc(id)}/${t}?sort=${k}" style="display:inline-flex;align-items:center">${l}</a>`).join('')}</div>`;
-    const emptyTab = (t) => `<div class="empty"><div class="display" style="font-size:56px">No ${t} <em>yet.</em></div>${ch.own ? `<p>Publish your first ${t === 'shorts' ? 'Short (vertical or under 60 s)' : 'video'} and it will appear here.</p><button class="btn solid" data-upload>${icon('upload')} Upload</button>` : '<p>This channel has not published anything here.</p>'}</div>`;
+    const emptyTab = (t) => WT.ui.empty({ compact: true, icon: t === 'shorts' ? 'shorts' : t === 'playlists' ? 'playlist' : 'play', title: 'No ' + t, em: 'yet.',
+      text: ch.own ? (t === 'playlists' ? 'Public playlists you create appear here.' : `Publish your first ${t === 'shorts' ? 'Short (a vertical or square video up to 3 minutes)' : 'video'} and it will appear here.`) : `${esc(ch.name)} hasn’t published any ${t} yet.`,
+      actions: ch.own ? (t === 'playlists' ? '<a class="btn" href="#/playlists">Your playlists →</a>' : WT.ui.uploadBtn(t === 'shorts' ? 'Upload a Short' : 'Upload a video')) : (WT.store.isSubbed(id) ? '' : WT.ui.subBtn(id)) });
     if (cq) {
       const res = all.filter((v) => (v.title + ' ' + v.desc).toLowerCase().includes(cq));
-      body = res.length ? `<div class="label" style="margin-bottom:16px">Results for “${esc(cq)}”</div>` + res.map((v) => WT.ui.hcard(v)).join('') : `<div class="empty"><p>This channel has no videos matching “${esc(cq)}”.</p></div>`;
+      body = res.length ? `<div class="label" style="margin-bottom:16px">Results for “${esc(cq)}”</div>` + res.map((v) => WT.ui.hcard(v)).join('') : WT.ui.empty({ compact: true, icon: 'search', title: 'No', em: 'matches.', text: `This channel has no videos matching “${esc(cq)}”.` });
     } else if (tab === 'home') {
       const feat = ch.own ? sorted(longs)[0] : longs.slice().sort((a, b) => b.views - a.views)[0];
       if (!all.length) body = emptyTab('videos');
@@ -263,7 +271,7 @@
       }
     } else if (tab === 'videos') body = longs.length ? sortChips('videos') + `<div class="grid">${sorted(longs).map((v, i) => WT.ui.card(v, i)).join('')}</div>` : emptyTab('videos');
     else if (tab === 'shorts') body = shorts.length ? sortChips('shorts') + `<div class="shorts-row">${sorted(shorts).map((v, i) => WT.ui.scard(v, i)).join('')}</div>` : emptyTab('shorts');
-    else if (tab === 'playlists') body = pls.length ? `<div class="row-grid">${pls.map(WT.ui.plcard).join('')}</div>` : `<div class="empty"><p>No public playlists.</p></div>`;
+    else if (tab === 'playlists') body = pls.length ? `<div class="row-grid">${pls.map(WT.ui.plcard).join('')}</div>` : emptyTab('playlists');
     else if (tab === 'about') body = `<div class="about"><div><h3>Description</h3><div class="text">${linkify(ch.desc || 'No description yet.', false)}</div>${ch.links && ch.links.length ? `<h3 style="margin-top:28px">Links</h3>${ch.links.map((l) => `<div style="padding:6px 0"><span class="muted">${icon('link')}</span> <span>${esc(l)}</span> <span class="tag">Fictional</span></div>`).join('')}` : ''}</div>
       <div class="stat-list"><div><span>Handle</span>${esc(ch.handle)}</div><div><span>Joined</span>${fmtDate(new Date(ch.joined).getTime())}</div><div><span>Subscribers</span>${fmtFull(ch.subs)}</div><div><span>Videos</span>${all.length}</div><div><span>Total views</span>${fmtFull(views)}</div>${ch.location ? `<div><span>Location</span>${esc(ch.location)}</div>` : ''}<div style="border:0;padding-top:18px"><button class="btn line sm" data-sharech>${icon('share')} Share channel</button></div></div></div>`;
     main.innerHTML = `<div class="page"><div class="ch-banner">${WT.bannerHTML(ch)}</div>
@@ -275,7 +283,6 @@
     main.querySelector('.tab-search input').addEventListener('keydown', (e) => { if (e.key === 'Enter') WT.go(`#/channel/${id}/${tab}${e.target.value.trim() ? '?q=' + encodeURIComponent(e.target.value.trim()) : ''}`); });
     main.querySelector('[data-about]').onclick = () => WT.go('#/channel/' + id + '/about');
     const cz = main.querySelector('[data-customize]'); if (cz) cz.onclick = () => customize(ch);
-    const up = main.querySelector('[data-upload]'); if (up) up.onclick = () => WT.upload();
     const sc = main.querySelector('[data-sharech]'); if (sc) sc.onclick = async () => { const url = WT.shareURL('#/channel/' + id); try { await navigator.clipboard.writeText(url); } catch (e) {} WT.toast('Channel link copied'); };
     const onSubs = () => WT.route(); WT.on('subs', onSubs);
     document.title = ch.name + ' — WUNDERLAND TV';

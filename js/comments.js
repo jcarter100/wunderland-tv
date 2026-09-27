@@ -59,19 +59,7 @@
       root.innerHTML = `<div class="c-head"><h2>${fmtCount(all.length)} Comments</h2><button class="btn ghost sm" data-sort>${icon('sort')} Sort by: ${state.sort === 'top' ? 'Top' : 'Newest'}</button></div>
         <div class="c-newwrap">${form('Add a comment…')}</div>
         <div class="c-list">${top.map((c) => one(c, all)).join('')}</div>`;
-      wireForm(root.querySelector('.c-newwrap'), (t) => { WT.store.addComment(vid, t); state.sort = 'new'; paint(); WT.toast('Comment posted'); simulateHeart(vid); });
-    }
-    function simulateHeart(vid) {
-      const vv = WT.store.getVideo(vid); if (!vv || !vv.seed) return;
-      const mine = (WT.store.S.comments[vid] || []).filter((c) => c.author.acc === WT.store.S.current);
-      const c = mine[mine.length - 1]; if (!c) return;
-      setTimeout(() => {
-        if (!(WT.store.S.comments[vid] || []).find((x) => x.id === c.id)) return;
-        WT.store.S.hearts[c.id] = true; WT.store.save();
-        const ch = WT.store.getChannel(vv.ch);
-        WT.store.pushNotif({ chId: vv.ch, vid, text: `<b>${esc(ch.name)}</b> hearted your comment: “${esc(c.text.slice(0, 60))}”` });
-        if (root.isConnected) paint();
-      }, 7000);
+      wireForm(root.querySelector('.c-newwrap'), (t) => { WT.store.addComment(vid, t); state.sort = 'new'; paint(); WT.toast('Comment posted'); });
     }
     root.addEventListener('click', (e) => {
       if (e.target.closest('[data-sort]')) {

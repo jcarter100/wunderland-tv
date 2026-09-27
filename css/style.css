@@ -725,3 +725,18 @@ kbd { font-family: var(--display); font-size: 11px; border: 1px solid var(--line
 @media (max-width: 792px) { .logo-word b { font-size: 12px; letter-spacing: .09em; } .logo { gap: 8px; } }
 @media (max-width: 380px) { .logo-word b { font-size: 11px; letter-spacing: .05em; } .logo-mark { width: 26px; height: 26px; } .tb-right { gap: 2px; } }
 @media (max-width: 340px) { .logo-word b { font-size: 10px; letter-spacing: .03em; } .tb-left { gap: 4px; } }
+
+/* empty states */
+.empty .empty-mark { --s: 76px; margin: 0 auto 26px; color: var(--ink); }
+.empty .empty-mark svg.i { width: 28px; height: 28px; }
+.empty .empty-eyebrow { justify-content: center; margin-bottom: 14px; }
+.empty .empty-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+.empty.compact { padding: 44px 20px; }
+.empty.compact .display { font-size: clamp(34px, 4.6vw, 56px); }
+.empty.compact .empty-mark { --s: 60px; margin-bottom: 20px; }
+.upnext-empty { border: 1px dashed var(--line-3); padding: 22px 18px; text-align: center; color: var(--ink-3); font-size: 13.5px; }
+.upnext-empty p { margin: 0 0 12px; }
+.plhero .cover:empty { background: linear-gradient(145deg, var(--surface), var(--surface-3)); }
+.plhero .cover:empty::after { content: ""; position: absolute; inset: 0; margin: auto; width: 56px; height: 56px; clip-path: polygon(25% 3%, 75% 3%, 100% 50%, 75% 97%, 25% 97%, 0 50%); background: var(--line-3); opacity: .6; }
+.home-channels { border: 0; padding-top: 0; }
+.home-channels .subs-strip { justify-content: center; }

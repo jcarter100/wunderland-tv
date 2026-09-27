@@ -249,5 +249,10 @@
   });
   window.addEventListener('hashchange', stopPreview);
 
-  WT.ui = { menu, closeMenu, modal, confirmBox, prompt, requireAuth, signIn, newAccount, hex, chHex, accHex, card, rcard, hcard, scard, plcard, thumbHTML, metaLine, chLink, subBtn, videoMenu, toggleWL, saveModal, shareModal, shortcuts, stopPreview };
+  /* on-style empty state: big Sora headline with an italic accent word, one line of copy, optional actions */
+  function empty(o) {
+    return `<div class="empty ${o.compact ? 'compact' : ''}">${o.icon ? `<span class="hex empty-mark">${icon(o.icon)}</span>` : ''}${o.eyebrow ? `<div class="eyebrow empty-eyebrow">${esc(o.eyebrow)}</div>` : ''}<div class="display">${esc(o.title)}${o.em ? ` <em>${esc(o.em)}</em>` : ''}</div>${o.text ? `<p>${o.text}</p>` : ''}${o.actions ? `<div class="empty-actions">${o.actions}</div>` : ''}</div>`;
+  }
+  const uploadBtn = (label = 'Upload a video') => `<button class="btn solid lg" data-upload>${icon('upload')} ${esc(label)}</button>`;
+  WT.ui = { empty, uploadBtn, menu, closeMenu, modal, confirmBox, prompt, requireAuth, signIn, newAccount, hex, chHex, accHex, card, rcard, hcard, scard, plcard, thumbHTML, metaLine, chLink, subBtn, videoMenu, toggleWL, saveModal, shareModal, shortcuts, stopPreview };
 })(window.WT);

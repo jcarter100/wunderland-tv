@@ -2,7 +2,9 @@
 
 A video platform with YouTube's core features, built in the visual language of **wunderlandcorporation.com**. Everything is pearl and graphite, with Sora display type, square corners, uppercase tracked labels, hexagon marks, a ◆ ticker and monochrome imagery.
 
-Built to be hosted at **https://tv.wunderland.gg**. It's a static front-end app: plain HTML, CSS and JavaScript with no build step and no dependencies. All state lives in the browser. Settings, accounts, subscriptions, history, playlists and comments are stored in `localStorage` (key `wunderlandtv.v1`). Data saved under the key from before the rename (`wundertube.v1`) is copied forward automatically, and the old key is left in place. Uploaded video files are stored in IndexedDB. The database keeps its original name, `wundertube`, so earlier uploads stay readable.
+**The site ships with no videos.** It has eight fictional channels (names, avatars, banners, about text and subscriber counts) and nothing else. Every video is uploaded by a visitor: it's stored in that visitor's browser and appears on their channel, in the home feed, in search, in Shorts (if vertical or square) and in history.
+
+Built to be hosted at **https://tv.wunderland.gg**. It's a static front-end app: plain HTML, CSS and JavaScript with no build step and no dependencies. All state lives in the browser. Settings, accounts, subscriptions, history, playlists and comments are stored in `localStorage` (key `wunderlandtv.v1`, schema version 2). Data saved under the key from before the rename (`wundertube.v1`) is copied forward automatically, and the old key is left in place (with its seed-derived entries stripped the same way). Data from the earlier seeded build (schema v1) is migrated on first load. Anything that pointed at the removed seed videos is dropped: history, likes, Watch later, playlist items, comments and notifications. The seeded "Sunday screening" playlist and seeded searches go too. Accounts, subscriptions, settings, your own playlists, comments on your uploads, and the uploads themselves are kept. Uploaded video files are stored in IndexedDB. The database keeps its original name, `wundertube`, so earlier uploads stay readable.
 
 ## Run it
 
@@ -15,9 +17,9 @@ python3 -m http.server 8080      # → http://localhost:8080
 npx serve .                      # → http://localhost:3000
 ```
 
-**Opening `index.html` directly (file://)** works in Chrome and Edge. It was tested: fonts, localStorage, IndexedDB uploads and streaming playback all work. Other browsers handle file:// storage less predictably (Firefox isolates storage per file, and Safari may restrict it), so serving the folder is still recommended. It uses hash routing, so no rewrite rules are needed.
+**Opening `index.html` directly (file://)** works in Chrome and Edge. It was tested: fonts, localStorage, IndexedDB uploads and playback all work. Other browsers handle file:// storage less predictably (Firefox isolates storage per file, and Safari may restrict it), so serving the folder is still recommended. It uses hash routing, so no rewrite rules are needed.
 
-You need an internet connection because the seed videos stream from their public hosts. Uploaded videos play offline.
+No internet connection is needed once the page has loaded: uploaded videos play from the browser's own storage.
 
 ## Hosting (GitHub Pages at tv.wunderland.gg)
 
@@ -31,22 +33,22 @@ Share links, the embed code, the canonical tag and the Open Graph/Twitter tags a
 
 ## Features
 
-- **Shell:** top bar with a search box that suggests titles, channels, tags and recent searches (arrow keys, Enter, Esc, and removing a history entry all work; `/` focuses the box). Also a Create button, a notifications bell with unread badge and a "mark all read" option, and a profile menu (switch or add accounts, your channel, Studio, theme, settings, shortcuts, sign out). The sidebar collapses: full width, then a mini rail, then an overlay drawer on the watch page and on mobile. It lists Home, Shorts, Subscriptions, You, History, Playlists, Your videos, Watch later, Liked videos, your playlists, subscribed channels with new-video dots, and Explore categories.
-- **Home:** a ◆ channel ticker, category chips (plus Recently uploaded, Watched and New to you), a card grid showing thumbnail, duration, watched-progress bar, channel hexagon, views and relative date, a Shorts shelf, hover-to-preview inline playback, and a ⋮ menu on each card (Watch later, Save to playlist, Share, Not interested, Go to channel).
+- **Shell:** top bar with a search box that suggests titles, channels, tags and recent searches (arrow keys, Enter, Esc, and removing a history entry all work; `/` focuses the box). Also a Create button, a notifications bell with unread badge and a "mark all read" option, and a profile menu (switch or add accounts, your channel, Studio, theme, settings, shortcuts, sign out). The sidebar collapses: full width, then a mini rail, then an overlay drawer on the watch page and on mobile. It lists Home, Shorts, Subscriptions, You, History, Playlists, Your videos, Watch later, Liked videos, your playlists, subscribed channels with new-video dots, and Explore categories (only the categories that have videos).
+- **Home:** a ◆ channel ticker, category chips, a card grid (thumbnail, duration, watched-progress bar, channel hexagon, views, relative date), a Shorts shelf, hover-to-preview inline playback, and a ⋮ menu on each card. With no videos it shows a "No videos yet" state with an Upload button and the channel list. Every list in the app has its own empty state: Shorts, search, channel tabs, Subscriptions, History, Watch later, Liked, playlists and Studio.
 - **Watch page:** a custom HTML5 player with:
   - play/pause, a seek bar with buffered range, hover time and chapter tooltip, and gaps between chapters
-  - volume, speed (0.25–2×), subtitles (real English subtitles for *Sintel* and *Tears of Steel*), loop
+  - volume, speed (0.25–2×), loop (the subtitles button remains, but no subtitle tracks ship with the site)
   - theater mode, fullscreen, mini-player that keeps playing while you browse
   - an autoplay toggle with an up-next countdown
   - YouTube keyboard shortcuts: `k`/Space, `j`/`l`, arrows, `m`, `f`, `t`, `i`, `c`, `0`–`9`, `<`/`>`, `,`/`.` and Shift+N/P. Press `?` for the full list.
 
   Around the player:
-  - Actions: like/dislike (liked videos go to Liked videos), share modal (copy link, "start at" the current time, embed code), Save to playlist (create one inline), transcript and report.
+  - Actions: like/dislike (liked videos go to Liked videos), share modal (copy link, "start at" the current time, embed code), Save to playlist (create one inline) and report.
   - Channel: subscribe (asks before you unsubscribe) with a notification bell setting.
   - Description: expands to show full view count and date; timestamps become seek links and chapter cards.
-  - Up-next sidebar with All / From channel / Related filters, and a playlist queue panel (shuffle, loop) when you watch from a playlist.
+  - Up-next sidebar with All / From channel / Related filters, and a playlist queue panel (shuffle, loop) when you watch from a playlist. If there's nothing else to watch, the sidebar shows an upload prompt and autoplay simply stops at the end.
   - Watch position is saved and resumed.
-- **Comments:** post, reply, like/dislike, sort by Top or Newest, edit and delete your own comments, pinned comments, and a creator heart. On your own uploads you can pin and heart comments. Comment on a seed video and a simulated "creator hearted your comment" notification arrives.
+- **Comments:** post, reply, like/dislike, sort by Top or Newest, and edit and delete your own comments. On your own uploads you can also pin comments and give them a creator heart.
 - **Search:** results include matching channels. Filters cover upload date, type (video, short, channel, playlist), duration, features (subtitles, chapters, new) and sort order (relevance, date, views, rating).
 - **Channels:** banner, hexagon avatar, subscribe, and tabs for Home (featured video plus shelves), Videos (sort by Latest, Popular, Oldest), Shorts, Playlists and About (stats, joined date, links). You can search within a channel. You can also customize your own channel (name, handle, description).
 - **Shorts:** vertical snap-scroll feed with autoplay of the visible short, arrow keys or mouse wheel to move, like/dislike, a comments drawer, share, save, subscribe, mute, and a progress line.
@@ -71,21 +73,13 @@ Share links, the embed code, the canonical tag and the Open Graph/Twitter tags a
 
 - No real backend. Accounts, comments, likes and view counts are local to this browser, and "other users" are simulated.
 - No live streaming, Premieres, Stories, community posts, memberships, monetization, ads, or real push/email notifications.
-- No adaptive or quality selection (each seed video is one 480p stream) and no downloads.
-- Subtitles exist only for *Sintel* and *Tears of Steel*. Other videos show "Subtitles unavailable".
-- Shorts are landscape sources center-cropped to 9:16. A few "excerpt" entries reuse a full film with a start offset.
+- No adaptive or quality selection and no downloads. Uploads play at their original quality.
+- No subtitle upload. The subtitles button says "Subtitles unavailable".
+- Uploads are per browser. Other visitors, and your other devices, won't see them.
 - "Share" copies a `https://tv.wunderland.gg/#/…` link. It doesn't post anywhere. Links only resolve once the site is deployed there, and any data they point at (uploads, playlists, comments) exists only in the browser that created it.
 
-## Media credits
+## Credits
 
-All seed videos are freely licensed or public domain and stream from their public hosts (Wikimedia Commons, Internet Archive, download.blender.org, MDN, W3C, test-videos.co.uk, w3schools). Each video's description carries its credit line. The main sources:
-
-- Blender Foundation open movies (CC BY / CC BY-SA): *Sintel*, *Tears of Steel*, *Elephants Dream*, *Big Buck Bunny*, *Cosmos Laundromat*, *Spring*, *Glass Half*, *Coffee Run*, *Sprite Fright*, *Caminandes 1–3*, *Agent 327*, *WING IT!*, *Charge*, *HERO*, *The Daily Dweebs*, plus official trailers.
-- Public domain: *To Spring* (1936), Tacoma Narrows Bridge collapse (1940), NASA SVS AWE timelapse.
-- CC0: MDN sample clips (flower, friday).
-
-The *Sintel* and *Tears of Steel* English subtitles are the official Blender Foundation subtitle files (CC BY 3.0), converted from SRT.
-
-Channel names, people, comments and view counts are fictional. The design evokes the Wunderland Corporation style but doesn't reuse its logo or artwork. The WUNDERLAND TV hexagon mark is original.
+Channel names, people and subscriber counts are fictional. The design evokes the Wunderland Corporation style but doesn't reuse its logo or artwork. The WUNDERLAND TV hexagon mark is original.
 
 Fonts are self-hosted: Sora, DM Sans and Inter, all under the SIL Open Font License.

@@ -104,17 +104,21 @@
   };
 
   /* ---------- sidebar ---------- */
+  let lastCatsKey = null;
+  const currentCats = () => [...new Set(WT.store.allVideos({ feed: true }).filter((v) => !v.short).map((v) => v.cat))].sort();
+  const CAT_ICON = { Cinema: 'film', Animation: 'spark', 'Sci-Fi': 'globe', Llamas: 'hex', Archive: 'library', Trailers: 'trend', Nature: 'globe', Music: 'vol', Education: 'library', 'Behind the scenes': 'studio' };
   function sidebar() {
     const u = WT.store.U(); const acc = WT.store.me();
     const item = (href, ic, label, extra = '') => `<a class="side-item" href="${href}" data-nav="${href}">${ic}<span>${esc(label)}</span>${extra}</a>`;
     const chans = u ? u.subs.map((id) => WT.store.getChannel(id)).filter(Boolean) : [];
     const newIds = new Set(WT.store.notifications().filter((n) => n.unread && n.vid).map((n) => n.ch && n.ch.id));
+    const exploreCats = currentCats(); lastCatsKey = exploreCats.join('|');
     $('#sidebar').innerHTML = `<div class="side-sec rail-sec">${item('#/', icon('home'), 'Home')}${item('#/shorts', icon('shorts'), 'Shorts')}${item('#/subscriptions', icon('subs'), 'Subscriptions')}${item('#/library', icon('library'), 'You')}</div>
       ${acc ? `<div class="side-sec"><div class="side-title">You ›</div>${item('#/channel/u:' + acc.id, icon('user'), 'Your channel')}${item('#/history', icon('history'), 'History')}${item('#/playlists', icon('playlist'), 'Playlists')}${item('#/studio', icon('studio'), 'Your videos')}${item('#/playlist/WL', icon('clock'), 'Watch later')}${item('#/playlist/LL', icon('like'), 'Liked videos')}
         ${u.playlists.slice(0, 5).map((p) => item('#/playlist/' + p.id, icon('list'), p.name)).join('')}</div>
         <div class="side-sec"><div class="side-title">Subscriptions</div>${chans.map((c) => item('#/channel/' + c.id, WT.ui.chHex(c, 24), c.name, newIds.has(c.id) ? '<span class="dot" title="New videos"></span>' : '')).join('') || '<p class="muted" style="padding:0 12px;font-size:12.5px">No subscriptions yet.</p>'}${chans.length ? item('#/subscriptions/manage', icon('list'), 'All subscriptions') : ''}</div>`
         : `<div class="side-sec side-signin">Sign in to like videos, comment, and subscribe.<br><button class="btn line" data-signin>${icon('user')} Sign in</button></div>`}
-      <div class="side-sec"><div class="side-title">Explore</div>${[['Cinema', 'film'], ['Animation', 'spark'], ['Sci-Fi', 'globe'], ['Llamas', 'hex'], ['Archive', 'library'], ['Trailers', 'trend']].map(([c, ic]) => item('#/home?c=' + encodeURIComponent(c), icon(ic), c)).join('')}</div>
+      ${exploreCats.length ? `<div class="side-sec"><div class="side-title">Explore</div>${exploreCats.map((c) => item('#/home?c=' + encodeURIComponent(c), icon(CAT_ICON[c] || 'hex'), c)).join('')}</div>` : ''}
       <div class="side-sec">${item('#/settings', icon('gear'), 'Settings')}<a class="side-item" href="#" data-shortcuts>${icon('keyboard')}<span>Shortcuts</span></a></div>
       <div class="side-foot"><b>WUNDERLAND TV</b>About · Press · Terms · Privacy<br>A fictional platform in the Wunderland style. All state is local to this browser.<br>© ${new Date().getFullYear()} WUNDERLAND TV (demo) · tv.wunderland.gg</div>`;
     markActive();
@@ -150,7 +154,7 @@
     document.title = 'WUNDERLAND TV';
     try { cleanup = fn(main, parts, q) || null; } catch (e) { console.error(e); main.innerHTML = `<div class="page"><div class="empty"><div class="display">Something <em>broke.</em></div><p>${esc(e.message)}</p><a class="btn" href="#/">Home</a></div></div>`; }
     if (view !== 'shorts') window.scrollTo(0, 0);
-    markActive();
+    if (currentCats().join('|') !== lastCatsKey) sidebar(); else markActive();
     const inp = $('#q'); if (inp && view === 'results') inp.value = q.get('q') || ''; else if (inp && document.activeElement !== inp) inp.value = '';
   };
   WT.views.upload = (main, parts, q) => { WT.views.studio(main, [], q); if (WT.ui.requireAuth('Sign in to upload videos.')) setTimeout(() => WT.upload(), 0); };
