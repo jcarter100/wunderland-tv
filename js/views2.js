@@ -1,0 +1,228 @@
+/* WUNDERLAND TV views, part 2: shorts, subscriptions, library, history, playlists. */
+(function (WT) {
+  const { esc, icon, fmtTime, fmtCount, ago, fmtDate, rng } = WT.u;
+  const st = () => WT.store.S;
+  const DAY = 86400000;
+  const signedOut = (what) => `<div class="empty"><div class="display">Sign <em>in.</em></div><p>${what}</p><button class="btn solid lg" data-signin>${icon('user')} Sign in</button></div>`;
+  document.addEventListener('click', (e) => { if (e.target.closest('[data-signin]')) WT.ui.signIn(); if (e.target.closest('[data-upload]')) WT.upload && WT.upload(); if (e.target.closest('[data-shortcuts]')) { e.preventDefault(); WT.ui.shortcuts(); } });
+
+  /* ---------- SHORTS ---------- */
+  WT.views.shorts = function (main, parts) {
+    document.body.classList.add('shorts-mode');
+    const r = rng('shorts:' + new Date().toDateString());
+    let list = WT.store.allVideos({ feed: true }).filter((v) => v.short).map((v) => ({ v, s: r() })).sort((a, b) => a.s - b.s).map((x) => x.v);
+    const startId = parts[1];
+    if (startId) { const sv = WT.store.getVideo(startId); if (sv && WT.store.canSee(sv)) { list = [sv].concat(list.filter((x) => x.id !== startId)); } }
+    if (!list.length) { main.innerHTML = `<div class="page"><div class="empty"><div class="display">No <em>Shorts.</em></div><p>Upload a vertical video (or anything under 60 seconds) to publish a Short.</p></div></div>`; return; }
+    const u = WT.store.U();
+    const item = (v) => { const ch = WT.store.getChannel(v.ch); const liked = u && u.liked.includes(v.id), dis = u && u.disliked.includes(v.id); const nC = WT.store.commentsFor(v.id).length;
+      return `<section class="short" data-id="${esc(v.id)}"><div class="short-frame"><div class="poster" style="background-image:url('${esc(v.thumbV || v.thumb)}')"></div><video loop playsinline preload="none" data-src="${esc(v.url)}"></video>
+        <div class="short-paused hidden"><span>${icon('play')}</span></div>
+        <div class="short-top"><button class="icon-btn" data-s="pp" aria-label="Play/pause">${icon('pause')}</button><button class="icon-btn" data-s="mute" aria-label="Mute">${icon(st().settings.shortsMuted ? 'mute' : 'vol')}</button></div>
+        <div class="short-info"><div class="who"><a href="#/channel/${esc(ch.id)}">${WT.ui.chHex(ch, 34)}</a><a href="#/channel/${esc(ch.id)}">${esc(ch.handle)}</a>${ch.own ? '' : `<button class="btn ${WT.store.isSubbed(ch.id) ? 'on' : ''}" data-s="sub">${WT.store.isSubbed(ch.id) ? 'Subscribed' : 'Subscribe'}</button>`}</div><h3>${esc(v.title)}</h3></div>
+        <div class="short-prog"><i></i></div></div>
+        <div class="short-rail"><button data-s="like" class="${liked ? 'on' : ''}"><span class="circ">${icon('like')}</span><span data-n="likes">${fmtCount(WT.store.getVideo(v.id).likes)}</span></button>
+          <button data-s="dislike" class="${dis ? 'on' : ''}"><span class="circ">${icon('dislike')}</span>Dislike</button>
+          <button data-s="comments"><span class="circ">${icon('comment')}</span>${fmtCount(nC)}</button>
+          <button data-s="share"><span class="circ">${icon('share')}</span>Share</button>
+          <button data-s="save"><span class="circ">${icon('save')}</span>Save</button>
+          <a href="#/channel/${esc(ch.id)}">${WT.ui.chHex(ch, 44)}</a></div></section>`; };
+    main.innerHTML = `<div class="shorts-page">${list.map(item).join('')}</div><div class="shorts-nav"><button class="btn icon" data-nav="-1" aria-label="Previous short">${icon('up')}</button><button class="btn icon" data-nav="1" aria-label="Next short">${icon('down')}</button></div>`;
+    const page = main.querySelector('.shorts-page');
+    let active = null; const counted = new Set(); let drawer = null;
+    const vidOf = (sec) => sec.querySelector('video');
+    function activate(sec) {
+      if (active === sec) return;
+      if (active) { const ov = vidOf(active); ov.pause(); }
+      active = sec; const vEl = vidOf(sec);
+      if (!vEl.src) vEl.src = vEl.dataset.src;
+      vEl.muted = !!st().settings.shortsMuted;
+      vEl.currentTime = 0;
+      vEl.play().catch(() => { vEl.muted = true; st().settings.shortsMuted = true; sec.querySelector('[data-s=mute]').innerHTML = icon('mute'); vEl.play().catch(() => {}); });
+      history.replaceState(null, '', '#/shorts/' + sec.dataset.id);
+      const nx = sec.nextElementSibling; if (nx) { const nv = vidOf(nx); if (!nv.src) { nv.preload = 'metadata'; nv.src = nv.dataset.src; } }
+      if (drawer) openComments(sec.dataset.id);
+    }
+    const io = new IntersectionObserver((ents) => { ents.forEach((en) => { if (en.isIntersecting && en.intersectionRatio > 0.6) activate(en.target); }); }, { root: page, threshold: [0.6] });
+    page.querySelectorAll('.short').forEach((s) => {
+      io.observe(s);
+      const vEl = vidOf(s); const bar = s.querySelector('.short-prog i');
+      vEl.addEventListener('timeupdate', () => { if (vEl.duration) bar.style.width = (vEl.currentTime / vEl.duration) * 100 + '%'; });
+      vEl.addEventListener('playing', () => { s.querySelector('.poster').style.opacity = 0; s.querySelector('.short-paused').classList.add('hidden'); s.querySelector('[data-s=pp]').innerHTML = icon('pause'); if (!counted.has(s.dataset.id)) { counted.add(s.dataset.id); WT.store.bump(s.dataset.id, 'views'); WT.store.addHistory(s.dataset.id, 0, vEl.duration); } });
+      vEl.addEventListener('pause', () => { s.querySelector('.short-paused').classList.remove('hidden'); s.querySelector('[data-s=pp]').innerHTML = icon('play'); });
+      vEl.addEventListener('click', () => (vEl.paused ? vEl.play() : vEl.pause()));
+      s.querySelector('.short-prog').addEventListener('click', (e) => { const r2 = e.currentTarget.getBoundingClientRect(); if (vEl.duration) vEl.currentTime = ((e.clientX - r2.left) / r2.width) * vEl.duration; });
+    });
+    const step = (d) => { const secs = [...page.children]; const i = secs.indexOf(active); const n = secs[Math.max(0, Math.min(secs.length - 1, i + d))]; if (n) n.scrollIntoView({ behavior: 'smooth' }); };
+    main.querySelector('.shorts-nav').addEventListener('click', (e) => { const b = e.target.closest('[data-nav]'); if (b) step(+b.dataset.nav); });
+    function openComments(id) {
+      if (drawer) drawer.remove();
+      drawer = WT.u.h(`<div class="short-drawer"><div class="dh"><span>Comments</span><button class="icon-btn" aria-label="Close">${icon('close')}</button></div><div class="db"></div></div>`);
+      document.body.appendChild(drawer);
+      drawer.querySelector('.dh button').onclick = () => { drawer.remove(); drawer = null; };
+      WT.comments.render(drawer.querySelector('.db'), id);
+    }
+    page.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-s]'); if (!b) return; const sec = b.closest('.short'); const id = sec.dataset.id; const vEl = vidOf(sec); const a = b.dataset.s;
+      if (a === 'pp') { vEl.paused ? vEl.play() : vEl.pause(); }
+      if (a === 'mute') { st().settings.shortsMuted = !st().settings.shortsMuted; WT.store.save(); page.querySelectorAll('video').forEach((x) => (x.muted = st().settings.shortsMuted)); page.querySelectorAll('[data-s=mute]').forEach((x) => (x.innerHTML = icon(st().settings.shortsMuted ? 'mute' : 'vol'))); }
+      if (a === 'like' || a === 'dislike') { if (!WT.ui.requireAuth('Sign in to rate Shorts.')) return; const res = WT.store.rate(id, a); sec.querySelector('[data-s=like]').classList.toggle('on', res === 'like'); sec.querySelector('[data-s=dislike]').classList.toggle('on', res === 'dislike'); sec.querySelector('[data-n=likes]').textContent = fmtCount(WT.store.getVideo(id).likes); }
+      if (a === 'comments') { if (drawer) { drawer.remove(); drawer = null; } else openComments(id); }
+      if (a === 'share') WT.ui.shareModal(WT.store.getVideo(id), 0);
+      if (a === 'save') WT.ui.saveModal(id);
+      if (a === 'sub') { const v = WT.store.getVideo(id); if (!WT.ui.requireAuth('Sign in to subscribe.')) return; const on = WT.store.toggleSub(v.ch); page.querySelectorAll('.short').forEach((s2) => { const v2 = WT.store.getVideo(s2.dataset.id); const btn = s2.querySelector('[data-s=sub]'); if (btn && v2.ch === v.ch) { btn.classList.toggle('on', on); btn.textContent = on ? 'Subscribed' : 'Subscribe'; } }); WT.toast(on ? 'Subscribed' : 'Subscription removed'); }
+    });
+    WT.shortsKey = (e) => {
+      if (e.key === 'ArrowDown' || e.key === 'j') { step(1); return true; }
+      if (e.key === 'ArrowUp') { step(-1); return true; }
+      if (active && (e.key === 'k' || e.key === ' ')) { const vEl = vidOf(active); vEl.paused ? vEl.play() : vEl.pause(); return true; }
+      if (active && e.key === 'm') { active.querySelector('[data-s=mute]').click(); return true; }
+      return false;
+    };
+    document.title = 'Shorts — WUNDERLAND TV';
+    return () => { io.disconnect(); page.querySelectorAll('video').forEach((x) => { x.pause(); x.removeAttribute('src'); x.load(); }); if (drawer) drawer.remove(); WT.shortsKey = null; document.body.classList.remove('shorts-mode'); };
+  };
+
+  /* ---------- SUBSCRIPTIONS ---------- */
+  WT.views.subscriptions = function (main, parts) {
+    const u = WT.store.U();
+    if (!u) { main.innerHTML = `<div class="page">${signedOut("Sign in to see the latest from the channels you follow.")}</div>`; return; }
+    const chans = u.subs.map((id) => WT.store.getChannel(id)).filter(Boolean);
+    if (parts[1] === 'manage') {
+      main.innerHTML = `<div class="page"><h1 class="page-title">All <em>subscriptions.</em></h1><div class="manage-list">${chans.length ? chans.sort((a, b) => a.name.localeCompare(b.name)).map((c) => `<div class="mrow"><a href="#/channel/${esc(c.id)}">${WT.ui.chHex(c, 72)}</a><div class="t"><a href="#/channel/${esc(c.id)}"><b>${esc(c.name)}</b></a><small>${esc(c.handle)} · ${fmtCount(c.subs)} subscribers</small><div class="muted" style="font-size:12.5px;margin-top:4px">${esc(c.desc.split('\n')[0])}</div></div>${WT.ui.subBtn(c.id)}</div>`).join('') : '<p class="muted">No subscriptions yet.</p>'}</div></div>`;
+      const onSubs = () => WT.route(); WT.on('subs', onSubs); return () => WT.off('subs', onSubs);
+    }
+    const vids = WT.store.allVideos({ feed: true }).filter((v) => u.subs.includes(v.ch)).sort((a, b) => b.published - a.published);
+    const longs = vids.filter((v) => !v.short), shorts = vids.filter((v) => v.short);
+    let html = `<div class="hero-band"><div><h1>Your <em>subscriptions.</em></h1><p>The latest, in the order it happened.</p></div><a class="btn line" href="#/subscriptions/manage">Manage →</a></div>`;
+    if (!chans.length) html += `<div class="empty"><div class="display">Follow <em>something.</em></div><p>Subscribe to channels and their newest videos will appear here.</p><a class="btn solid" href="#/">Explore →</a></div>`;
+    else {
+      html += `<div class="subs-strip">${chans.map((c) => `<a href="#/channel/${esc(c.id)}">${WT.ui.chHex(c, 64)}<span>${esc(c.name)}</span></a>`).join('')}</div>`;
+      if (shorts.length) html += `<section class="shelf" style="margin-top:0"><div class="shelf-head"><h2>${icon('shorts')} Shorts</h2></div><div class="shorts-row">${shorts.slice(0, 6).map((v, i) => WT.ui.scard(v, i)).join('')}</div></section>`;
+      const groups = [['Today', 1], ['This week', 7], ['This month', 30], ['Older', 1e9]]; let prev = 0;
+      for (const [label, days] of groups) { const g = longs.filter((v) => { const d = (Date.now() - v.published) / DAY; return d >= prev && d < days; }); prev = days; if (g.length) html += `<div class="shelf-head" style="margin-top:12px"><h2>${label}</h2></div><div class="grid" style="margin-bottom:40px">${g.map((v, i) => WT.ui.card(v, i)).join('')}</div>`; }
+    }
+    main.innerHTML = `<div class="page">${html}${WT.footer()}</div>`;
+    document.title = 'Subscriptions — WUNDERLAND TV';
+  };
+
+  /* ---------- LIBRARY (You) ---------- */
+  WT.views.library = function (main) {
+    const acc = WT.store.me(), u = WT.store.U();
+    if (!u) { main.innerHTML = `<div class="page">${signedOut('Sign in to see your history, playlists and saved videos.')}</div>`; return; }
+    const V = (ids) => ids.map((id) => WT.store.getVideo(id)).filter((v) => v && WT.store.canSee(v));
+    const hist = V(u.history.map((x) => x.id)).filter((v) => !v.short).slice(0, 8);
+    const wl = V(u.watchLater).slice(0, 8); const ll = V(u.liked).filter((v) => !v.short).slice(0, 8);
+    const pls = [WT.store.getPlaylist('WL'), WT.store.getPlaylist('LL')].concat(u.playlists.map((p) => WT.store.getPlaylist(p.id))).concat(u.savedPlaylists.map((id) => WT.store.getPlaylist(id)).filter(Boolean));
+    const sec = (title, href, items, emptyText) => `<section class="lib-sec"><div class="shelf-head"><h2>${title}</h2>${href ? `<a class="btn line sm" href="${href}">View all →</a>` : ''}</div>${items.length ? `<div class="row-grid">${items.map((v, i) => WT.ui.card(v, i)).join('')}</div>` : `<p class="muted">${emptyText}</p>`}</section>`;
+    main.innerHTML = `<div class="page"><div class="lib-head">${WT.ui.accHex(acc, 110)}<div><h1>${esc(acc.name)}</h1><small>${esc(acc.handle)} · <a href="#/channel/u:${esc(acc.id)}" style="text-decoration:underline">View channel</a></small><div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" data-switch>${icon('users')} Switch account</button><a class="btn sm" href="#/studio">${icon('studio')} Studio</a><a class="btn sm" href="#/settings">${icon('gear')} Settings</a></div></div></div>
+      ${sec(icon('history') + ' History', '#/history', hist, 'Videos you watch will be listed here.')}
+      <section class="lib-sec"><div class="shelf-head"><h2>${icon('playlist')} Playlists</h2><a class="btn line sm" href="#/playlists">View all →</a></div><div class="row-grid">${pls.map(WT.ui.plcard).join('')}</div></section>
+      ${sec(icon('clock') + ' Watch later', '#/playlist/WL', wl, 'Save videos to watch later. Your list shows up right here.')}
+      ${sec(icon('like') + ' Liked videos', '#/playlist/LL', ll, 'Videos you like appear here.')}${WT.footer()}</div>`;
+    main.querySelector('[data-switch]').onclick = (e) => WT.accountMenu(e.currentTarget);
+    document.title = 'You — WUNDERLAND TV';
+  };
+
+  /* ---------- HISTORY ---------- */
+  WT.views.history = function (main) {
+    const u = WT.store.U();
+    if (!u) { main.innerHTML = `<div class="page">${signedOut('Watch history isn’t viewable when signed out.')}</div>`; return; }
+    let filter = '';
+    main.innerHTML = `<div class="page"><h1 class="page-title">Watch <em>history.</em></h1><div class="history"><div class="h-list"></div>
+      <aside class="h-side"><label class="search-line">${icon('search')}<input placeholder="Search watch history"></label>
+        <button class="opt" data-h="clear">${icon('trash')} Clear all watch history</button>
+        <button class="opt" data-h="pause"></button>
+        <button class="opt" data-h="searches">${icon('close')} Clear search history</button>
+        <p class="muted" style="font-size:12px;padding:8px;margin:0">History is stored only in this browser (localStorage). Resume positions are kept for each video.</p></aside></div></div>`;
+    const listEl = main.querySelector('.h-list'); const pauseBtn = main.querySelector('[data-h=pause]');
+    const paint = () => {
+      pauseBtn.innerHTML = u.historyPaused ? `${icon('play')} Turn on watch history` : `${icon('pause')} Pause watch history`;
+      const items = u.history.map((x) => ({ x, v: WT.store.getVideo(x.id) })).filter((o) => o.v && WT.store.canSee(o.v) && (!filter || (o.v.title + ' ' + (WT.store.getChannel(o.v.ch) || {}).name).toLowerCase().includes(filter)));
+      if (!items.length) { listEl.innerHTML = `<div class="empty" style="padding-top:30px"><p>${u.historyPaused && !u.history.length ? 'Watch history is paused.' : filter ? 'No matches in your watch history.' : 'This list has no videos.'}</p></div>`; return; }
+      let html = '', last = '';
+      const dayLabel = (t) => { const d = new Date(t), n = new Date(); const diff = Math.floor((new Date(n.toDateString()) - new Date(d.toDateString())) / DAY); return diff === 0 ? 'Today' : diff === 1 ? 'Yesterday' : diff < 7 ? d.toLocaleDateString('en-US', { weekday: 'long' }) : fmtDate(t); };
+      items.forEach(({ x, v }) => { const l = dayLabel(x.t); if (l !== last) { html += `<h3 class="day">${l}</h3>`; last = l; } html += WT.ui.hcard(v, { remove: true }); });
+      listEl.innerHTML = html;
+    };
+    listEl.addEventListener('click', (e) => { const b = e.target.closest('[data-rmhist]'); if (!b) return; const id = b.dataset.rmhist; const idx = u.history.findIndex((x) => x.id === id); const removed = u.history.splice(idx, 1)[0]; WT.store.save(); paint(); WT.toast('Removed from watch history', { label: 'Undo', fn: () => { u.history.splice(idx, 0, removed); WT.store.save(); paint(); } }); });
+    main.querySelector('.search-line input').addEventListener('input', (e) => { filter = e.target.value.trim().toLowerCase(); paint(); });
+    main.querySelector('.h-side').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-h]'); if (!b) return;
+      if (b.dataset.h === 'clear') WT.ui.confirmBox('Clear watch history?', 'Your watch history and resume positions will be cleared from this browser.', 'Clear watch history', () => { u.history = []; WT.store.save(); paint(); WT.toast('Watch history cleared'); });
+      if (b.dataset.h === 'pause') { u.historyPaused = !u.historyPaused; WT.store.save(); paint(); WT.toast(u.historyPaused ? 'Watch history paused' : 'Watch history on'); }
+      if (b.dataset.h === 'searches') { u.searches = []; WT.store.save(); WT.toast('Search history cleared'); }
+    });
+    paint();
+    document.title = 'History — WUNDERLAND TV';
+  };
+
+  /* ---------- PLAYLISTS ---------- */
+  WT.views.playlists = function (main) {
+    const u = WT.store.U();
+    if (!u) { main.innerHTML = `<div class="page">${signedOut('Sign in to create and manage playlists.')}</div>`; return; }
+    const pls = [WT.store.getPlaylist('WL'), WT.store.getPlaylist('LL')].concat(u.playlists.map((p) => WT.store.getPlaylist(p.id))).concat(u.savedPlaylists.map((id) => WT.store.getPlaylist(id)).filter(Boolean));
+    main.innerHTML = `<div class="page"><div class="hero-band"><div><h1>Play<em>lists.</em></h1><p>Curate the record.</p></div><button class="btn solid" data-new>${icon('plus')} New playlist</button></div><div class="row-grid">${pls.map(WT.ui.plcard).join('')}</div>${WT.footer()}</div>`;
+    main.querySelector('[data-new]').onclick = () => newPlaylist();
+    document.title = 'Playlists — WUNDERLAND TV';
+  };
+  function newPlaylist(then) {
+    WT.ui.prompt('New playlist', 'Title', '', 'Create', (name, m) => {
+      const vis = m.q('select').value; const p = { id: WT.u.uid('pl'), name, desc: '', vis, items: [], created: Date.now(), updated: Date.now() };
+      WT.store.U().playlists.unshift(p); WT.store.save(); WT.toast('Playlist created'); WT.go('#/playlist/' + p.id); then && then(p);
+    }, { extra: '<label class="field"><span>Visibility</span><select class="select"><option value="private">Private</option><option value="unlisted">Unlisted</option><option value="public">Public</option></select></label>' });
+  }
+  WT.newPlaylist = newPlaylist;
+
+  WT.views.playlist = function (main, parts) {
+    const id = parts[1]; const pl = WT.store.getPlaylist(id);
+    if (!pl) { main.innerHTML = `<div class="page">${WT.store.me() ? `<div class="empty"><div class="display">Playlist <em>unavailable.</em></div><p>It may be private or deleted.</p><a class="btn" href="#/playlists">Your playlists →</a></div>` : signedOut('Sign in to view this playlist.')}</div>`; return; }
+    const u = WT.store.U();
+    const items = () => pl.items.filter((x) => { const v = WT.store.getVideo(x); return v && WT.store.canSee(v); });
+    const paint = () => {
+      const its = items(); const vids = its.map((x) => WT.store.getVideo(x));
+      const total = vids.reduce((a, v) => a + (v.duration || 0), 0);
+      const first = vids[0];
+      const owner = pl.channel ? `<a href="#/channel/${esc(pl.channel.id)}">${esc(pl.channel.name)}</a>` : pl.owner ? esc(pl.owner.name) : '';
+      const saved = u && u.savedPlaylists.includes(pl.id);
+      main.innerHTML = `<div class="page"><div class="plpage"><aside class="plhero"><div class="cover">${first ? `<img src="${esc(first.thumb)}" alt="">` : ''}</div>
+        <h1>${esc(pl.name)}</h1><div class="meta"><b style="color:var(--ink)">${owner}</b></div>
+        <div class="meta">${its.length} videos · ${fmtTime(total)} total${pl.updated ? ' · Updated ' + ago(pl.updated) : ''}</div>
+        <div class="meta">${icon(pl.vis === 'public' ? 'globe' : pl.vis === 'unlisted' ? 'link' : 'lock')} ${esc((pl.vis || 'private').replace(/^./, (c) => c.toUpperCase()))}</div>
+        ${pl.desc ? `<div class="pdesc">${esc(pl.desc)}</div>` : ''}
+        <div class="row"><button class="btn solid" data-p="play" ${its.length ? '' : 'disabled'}>${icon('play')} Play all</button><button class="btn" data-p="shuffle" ${its.length ? '' : 'disabled'}>${icon('shuffle')} Shuffle</button></div>
+        <div class="editrow">${pl.mine ? `<button class="btn line sm" data-p="edit">${icon('edit')} Edit</button><button class="btn line sm" data-p="delete">${icon('trash')} Delete</button>` : ''}${pl.readonly && u ? `<button class="btn line sm" data-p="savepl">${icon(saved ? 'check' : 'plus')} ${saved ? 'Saved' : 'Save playlist'}</button>` : ''}${!pl.system ? `<button class="btn line sm" data-p="share">${icon('share')} Share</button>` : ''}${id === 'WL' && its.length ? `<button class="btn line sm" data-p="clearwatched">Remove watched</button>` : ''}</div></aside>
+        <div class="pl-items">${its.length ? vids.map((v, i) => `<div class="pl-it" data-id="${esc(v.id)}" draggable="${pl.reorder ? 'true' : 'false'}"><span class="grip">${pl.reorder ? icon('grip') : ''}</span><span class="n">${i + 1}</span>${WT.ui.thumbHTML(v, { hint: false, q: '?list=' + id })}<div><a href="#/watch/${esc(v.id)}?list=${esc(id)}"><h3>${esc(v.title)}</h3></a><p>${esc((WT.store.getChannel(v.ch) || {}).name || '')} · ${WT.ui.metaLine(v)}</p></div>
+          <div class="acts">${pl.reorder ? `<button class="icon-btn sm" data-mv="-1" aria-label="Move up">${icon('chevu')}</button><button class="icon-btn sm" data-mv="1" aria-label="Move down">${icon('chevd')}</button>` : ''}${!pl.readonly ? `<button class="icon-btn sm" data-rm aria-label="Remove">${icon('trash')}</button>` : ''}</div></div>`).join('') : `<div class="empty"><p>No videos in this playlist yet.</p><a class="btn" href="#/">Browse videos →</a></div>`}</div></div></div>`;
+    };
+    const arr = () => (id === 'WL' ? u.watchLater : id === 'LL' ? u.liked : pl._ref ? pl._ref.items : pl.items);
+    const touch = () => { if (pl._ref) pl._ref.updated = Date.now(); WT.store.save(); };
+    main.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-p]');
+      if (b) {
+        const a = b.dataset.p; const its = items();
+        if (a === 'play') WT.go('#/watch/' + its[0] + '?list=' + id);
+        if (a === 'shuffle') { WT._plState = null; const r = its[Math.floor(Math.random() * its.length)]; WT.go('#/watch/' + r + '?list=' + id + '&shuffle=1'); }
+        if (a === 'delete') WT.ui.confirmBox('Delete playlist', `Delete <b>${esc(pl.name)}</b>? This can't be undone.`, 'Delete', () => { u.playlists = u.playlists.filter((p) => p.id !== id); WT.store.save(); WT.toast('Playlist deleted'); WT.go('#/playlists'); });
+        if (a === 'edit') {
+          const m = WT.ui.modal('Edit playlist', `<label class="field"><span>Title</span><input class="input" data-n maxlength="150" value="${esc(pl.name)}"></label><label class="field"><span>Description</span><textarea class="textarea" data-d maxlength="5000">${esc(pl.desc || '')}</textarea></label><label class="field"><span>Visibility</span><select class="select" data-v>${['private', 'unlisted', 'public'].map((x) => `<option value="${x}" ${pl.vis === x ? 'selected' : ''}>${x[0].toUpperCase() + x.slice(1)}</option>`).join('')}</select></label>`, { foot: '<button class="btn ghost" data-close>Cancel</button><button class="btn solid" data-ok>Save</button>' });
+          m.q('[data-ok]').onclick = () => { const n = m.q('[data-n]').value.trim(); if (!n) return; Object.assign(pl._ref, { name: n, desc: m.q('[data-d]').value.trim(), vis: m.q('[data-v]').value, updated: Date.now() }); Object.assign(pl, pl._ref); WT.store.save(); m.close(); paint(); WT.toast('Playlist updated'); };
+        }
+        if (a === 'savepl') { const i = u.savedPlaylists.indexOf(id); if (i >= 0) u.savedPlaylists.splice(i, 1); else u.savedPlaylists.push(id); WT.store.save(); paint(); WT.toast(i >= 0 ? 'Removed from library' : 'Playlist saved to library'); }
+        if (a === 'share') { const url = WT.shareURL('#/playlist/' + id); navigator.clipboard && navigator.clipboard.writeText(url).catch(() => {}); WT.toast('Playlist link copied'); }
+        if (a === 'clearwatched') { u.watchLater = u.watchLater.filter((x) => WT.store.progressOf(x) < 0.9); pl.items = u.watchLater; WT.store.save(); paint(); WT.toast('Removed watched videos'); }
+        return;
+      }
+      const row = e.target.closest('.pl-it'); if (!row) return; const vid = row.dataset.id; const A = arr();
+      if (e.target.closest('[data-rm]')) { const i = A.indexOf(vid); A.splice(i, 1); if (id === 'LL') { WT.store.bump(vid, 'likes', -1); } pl.items = A.slice(); touch(); paint(); WT.toast('Removed from ' + pl.name, { label: 'Undo', fn: () => { A.splice(i, 0, vid); if (id === 'LL') WT.store.bump(vid, 'likes', 1); pl.items = A.slice(); touch(); paint(); } }); }
+      const mv = e.target.closest('[data-mv]'); if (mv) { const i = A.indexOf(vid), j = i + +mv.dataset.mv; if (j < 0 || j >= A.length) return; [A[i], A[j]] = [A[j], A[i]]; pl.items = A.slice(); touch(); paint(); }
+    });
+    let dragId = null;
+    main.addEventListener('dragstart', (e) => { const r = e.target.closest('.pl-it'); if (!r) return; dragId = r.dataset.id; r.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', dragId); });
+    main.addEventListener('dragend', () => { dragId = null; main.querySelectorAll('.pl-it').forEach((r) => r.classList.remove('dragging', 'over')); });
+    main.addEventListener('dragover', (e) => { const r = e.target.closest('.pl-it'); if (!r || !dragId) return; e.preventDefault(); main.querySelectorAll('.pl-it.over').forEach((x) => x.classList.remove('over')); r.classList.add('over'); });
+    main.addEventListener('drop', (e) => { const r = e.target.closest('.pl-it'); if (!r || !dragId) return; e.preventDefault(); const A = arr(); const from = A.indexOf(dragId); A.splice(from, 1); const to = A.indexOf(r.dataset.id); A.splice(to, 0, dragId); pl.items = A.slice(); touch(); paint(); WT.toast('Playlist order saved'); });
+    paint();
+    document.title = pl.name + ' — WUNDERLAND TV';
+  };
+})(window.WT);
