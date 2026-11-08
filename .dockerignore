@@ -1,0 +1,13 @@
+node_modules
+.next
+data
+tests/.tmp
+screenshots
+*.log
+.env*
+!.env.example
+.git
+tsconfig.tsbuildinfo
+next-env.d.ts
+Dockerfile
+.dockerignore
