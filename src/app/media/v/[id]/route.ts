@@ -11,6 +11,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
   const r = getVideoRow(id);
   const me = r && r.visibility === 'private' ? await getCurrentUser() : null;
   if (!r || !canSee(r, me)) return new Response('Not found', { status: 404 });
+  if (r.ext_url) return Response.redirect(r.ext_url, 302);
   const full = r.file ? fileIn('videos', r.file) : null;
   if (!full) return new Response('Not found', { status: 404 });
   try {

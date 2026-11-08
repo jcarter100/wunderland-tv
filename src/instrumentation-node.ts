@@ -6,7 +6,7 @@
  */
 import { assertSessionSecret } from './lib/secret';
 import { db, DATA_DIR } from './lib/db';
-import { seedChannels } from './lib/seed';
+import { seedChannels, seedVideos } from './lib/seed';
 import { cleanupStaleUploads } from './lib/uploads';
 import { MAX_UPLOAD_MB, freeBytes } from './lib/files';
 
@@ -21,6 +21,8 @@ if (process.env.NEXT_PHASE !== 'phase-production-build') {
   console.log(`[startup] data dir: ${DATA_DIR}`);
   const n = seedChannels(d);
   if (n) console.log(`[startup] seeded ${n} house channel(s)`);
+  const sv = seedVideos(d);
+  if (sv) console.log(`[startup] restored ${sv} sample video(s) at 0 views`);
   const removed = cleanupStaleUploads();
   if (removed) console.log(`[startup] removed ${removed} abandoned upload(s)`);
   const free = freeBytes();

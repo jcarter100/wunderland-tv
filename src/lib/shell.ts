@@ -5,7 +5,7 @@ import crypto from 'crypto';
 /** Absolute public URL used for canonical/OG tags and share links (defaults to the production domain). */
 export const PUBLIC_URL = (process.env.PUBLIC_URL || 'https://tv.wunderland.gg').replace(/\/$/, '') + '/';
 
-const SCRIPTS = ['core', 'store', 'ui', 'player', 'comments', 'views1', 'views2', 'views3', 'app'];
+const SCRIPTS = ['captions', 'core', 'store', 'ui', 'player', 'comments', 'views1', 'views2', 'views3', 'app'];
 
 let cached: { html: string; etag: string } | null = null;
 

@@ -160,4 +160,16 @@ export const MIGRATIONS: string[] = [
     created_at INTEGER NOT NULL DEFAULT (unixepoch() * 1000)
   );
   `,
+  // 2: restored seed catalog (external open-licensed media) + one-off reset of house-channel subscriber offsets
+  `
+  ALTER TABLE videos ADD COLUMN ext_url TEXT;
+  ALTER TABLE videos ADD COLUMN start_at REAL NOT NULL DEFAULT 0;
+  ALTER TABLE videos ADD COLUMN captions TEXT;
+  ALTER TABLE videos ADD COLUMN seed_thumb TEXT;
+  ALTER TABLE videos ADD COLUMN is_seed INTEGER NOT NULL DEFAULT 0;
+  CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+  UPDATE users SET base_subs = 0 WHERE is_seed = 1;
+  DELETE FROM subscriptions WHERE channel_id IN (SELECT id FROM users WHERE is_seed = 1)
+    AND user_id IN (SELECT id FROM users WHERE is_seed = 1);
+  `,
 ];

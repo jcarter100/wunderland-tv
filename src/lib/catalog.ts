@@ -9,17 +9,18 @@ const PLACEHOLDER = '/assets/thumb-placeholder.svg';
 export type VideoRow = {
   id: string; user_id: number; ch_id: string; title: string; description: string; category: string; tags: string; visibility: string;
   is_short: number; duration: number; width: number; height: number; status: string; thumb: string | null; views: number; likes: number;
-  dislikes: number; created_at: number; published_at: number | null; updated_at: number; file_name: string; bytes: number; ncomments: number; pinned_comment: number | null; file: string | null; mime: string | null;
+  dislikes: number; created_at: number; published_at: number | null; updated_at: number; file_name: string; bytes: number; ncomments: number; pinned_comment: number | null; file: string | null; mime: string | null; ext_url: string | null; start_at: number; captions: string | null; seed_thumb: string | null; is_seed: number;
 };
 export const VIDEO_SELECT = `SELECT v.*, u.ch_id, (SELECT COUNT(*) FROM comments c WHERE c.video_id = v.id) AS ncomments FROM videos v JOIN users u ON u.id = v.user_id`;
 
 export function videoOut(r: VideoRow, me: SessionUser | null) {
-  const thumb = r.thumb ? `/media/t/${r.id}?v=${r.updated_at}` : PLACEHOLDER;
+  const thumb = r.thumb ? `/media/t/${r.id}?v=${r.updated_at}` : r.seed_thumb ? `/assets/thumbs/${r.seed_thumb}.jpg` : PLACEHOLDER;
   const own = !!me && me.id === r.user_id;
   return {
     id: r.id, ch: r.ch_id, owner: r.user_id, title: r.title, desc: r.description, cat: r.category, tags: parse<string[]>(r.tags, []),
     visibility: r.visibility, short: !!r.is_short, duration: r.duration, width: r.width, height: r.height,
-    url: `/media/v/${r.id}`, thumb, thumbV: thumb, published: r.published_at || r.created_at, views: r.views, likes: r.likes, dislikes: r.dislikes,
+    url: r.ext_url || `/media/v/${r.id}`, thumb, thumbV: r.seed_thumb && !r.thumb ? `/assets/thumbs/${r.seed_thumb.replace(/-b$/, '')}-v.jpg` : thumb,
+    ...(r.start_at ? { start: r.start_at } : {}), ...(r.captions ? { captions: r.captions } : {}), ...(r.is_seed ? { seed: true } : {}), published: r.published_at || r.created_at, views: r.views, likes: r.likes, dislikes: r.dislikes,
     comments: r.ncomments, ...(own ? { fileName: r.file_name, size: r.bytes } : {}),
   };
 }
