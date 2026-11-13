@@ -71,14 +71,103 @@
     if (WT.store.me()) return true;
     signIn(why); return false;
   }
+  function accountRow(a) {
+    const tag = a.wunderland ? 'WUNDERLAND Account' : 'This browser only';
+    return `<button class="menu-like" data-acc="${esc(a.id)}" style="display:flex;align-items:center;gap:14px;width:100%;padding:12px 8px;border-bottom:1px solid var(--line);text-align:left">${hex(a.mono, 'mid', 42)}<span><b style="font-family:var(--display);display:block">${esc(a.name)}</b><small class="muted">${esc(a.handle)} · ${tag}</small></span></button>`;
+  }
+  function showAccError(root, msg) {
+    const err = root.querySelector('.wl-acc-err');
+    if (!err) return;
+    if (!msg) { err.hidden = true; err.textContent = ''; return; }
+    err.hidden = false; err.textContent = msg;
+  }
+  async function handleAuthResponse(m, r) {
+    if (r.j && r.j.mfa) { m.close(); signInMfa(r.j.challenge); return; }
+    if (r.status !== 200 || !r.j || !r.j.ok) { showAccError(m.body, (r.j && r.j.error) || 'Could not sign in.'); return false; }
+    const u = await WT.account.finishAuth(r.j);
+    m.close();
+    WT.toast('Signed in as ' + ((u && (u.displayName || u.username)) || (WT.store.me() && WT.store.me().name) || 'you'));
+    return true;
+  }
   function signIn(why) {
     const S = WT.store.S;
-    const m = modal('Sign in', `<p style="margin:0 0 16px;color:var(--ink-3)">${esc(why || 'Choose an account to continue.')} Accounts are local to this browser — no password, no server.</p>
-      <div>${S.accounts.map((a) => `<button class="menu-like" data-acc="${a.id}" style="display:flex;align-items:center;gap:14px;width:100%;padding:12px 8px;border-bottom:1px solid var(--line);text-align:left">${hex(a.mono, 'mid', 42)}<span><b style="font-family:var(--display);display:block">${esc(a.name)}</b><small class="muted">${esc(a.handle)}</small></span></button>`).join('')}</div>
-      <button class="btn line" data-new style="margin-top:16px;width:100%">${icon('plus')} Create a new account</button>`);
+    const musicUrl = (WT.account && WT.account.musicLoginUrl) ? WT.account.musicLoginUrl() : 'https://music.wunderland.gg/login';
+    const m = modal('Sign in', `<p style="margin:0 0 16px;color:var(--ink-3)">${esc(why || 'Sign in with your WUNDERLAND Account. It also works on Wunderland Music.')} The two sites stay separate — only the account is shared.</p>
+      <form id="wl-acc-form" class="wl-acc-form">
+        <label><span class="wl-label">Email or username</span><input class="input" name="email" required autocomplete="username"></label>
+        <label><span class="wl-label">Password</span><input class="input" name="password" type="password" required autocomplete="current-password"></label>
+        <p class="wl-acc-err muted" hidden></p>
+        <button class="btn solid" type="submit" style="width:100%;margin-top:8px">Sign in with WUNDERLAND Account</button>
+      </form>
+      <p class="muted" style="margin:12px 0 0;font-size:12.5px">New here? <button type="button" class="linklike" data-wl-signup>Create a WUNDERLAND Account</button>
+      · or <a href="${esc(musicUrl)}">sign in on Music</a></p>
+      <hr style="margin:16px 0;border:0;border-top:1px solid var(--line)">
+      <p class="muted" style="margin:0 0 8px;font-size:12.5px">Local accounts stay on this browser only and are not your WUNDERLAND Account.</p>
+      <div>${S.accounts.map(accountRow).join('')}</div>
+      <button class="btn line" data-new style="margin-top:16px;width:100%">${icon('plus')} Create a local account</button>`);
+    const form = m.body.querySelector('#wl-acc-form');
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!WT.account) { showAccError(m.body, 'Account sign-in is unavailable.'); return; }
+      const btn = form.querySelector('button[type=submit]');
+      btn.disabled = true;
+      showAccError(m.body, '');
+      try {
+        const fd = new FormData(form);
+        const r = await WT.account.login({ email: String(fd.get('email') || ''), password: String(fd.get('password') || '') });
+        await handleAuthResponse(m, r);
+      } catch (err) {
+        showAccError(m.body, 'Could not reach WUNDERLAND Account. Check your connection and try again.');
+      } finally { btn.disabled = false; }
+    });
     m.body.addEventListener('click', (e) => {
       const b = e.target.closest('[data-acc]'); if (b) { WT.store.switchTo(b.dataset.acc); m.close(); WT.toast('Signed in as ' + WT.store.me().name); WT.emit('account'); }
       if (e.target.closest('[data-new]')) { m.close(); newAccount(); }
+      if (e.target.closest('[data-wl-signup]')) { m.close(); signUp(); }
+    });
+  }
+  function signUp() {
+    const m = modal('Create a WUNDERLAND Account', `<p style="margin:0 0 16px;color:var(--ink-3)">This account also signs you in on music.wunderland.gg. TV watch history and uploads stay on this device.</p>
+      <form id="wl-acc-signup" class="wl-acc-form">
+        <label><span class="wl-label">Email</span><input class="input" name="email" type="email" required autocomplete="email"></label>
+        <label><span class="wl-label">Username</span><input class="input" name="username" required pattern="[a-zA-Z0-9_-]{3,30}" autocomplete="username"></label>
+        <label><span class="wl-label">Display name</span><input class="input" name="displayName" autocomplete="name"></label>
+        <label><span class="wl-label">Password (8+ characters)</span><input class="input" name="password" type="password" required minlength="8" autocomplete="new-password"></label>
+        <p class="wl-acc-err muted" hidden></p>
+        <button class="btn solid" type="submit" style="width:100%;margin-top:8px">Create account</button>
+      </form>
+      <p class="muted" style="margin:12px 0 0;font-size:12.5px"><button type="button" class="linklike" data-back>Back to sign in</button></p>`);
+    m.body.querySelector('#wl-acc-signup').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const form = e.target, btn = form.querySelector('button[type=submit]');
+      btn.disabled = true; showAccError(m.body, '');
+      try {
+        const fd = new FormData(form);
+        const r = await WT.account.signup({ email: String(fd.get('email') || ''), username: String(fd.get('username') || ''), displayName: String(fd.get('displayName') || ''), password: String(fd.get('password') || '') });
+        await handleAuthResponse(m, r);
+      } catch (err) {
+        showAccError(m.body, 'Could not reach WUNDERLAND Account. Check your connection and try again.');
+      } finally { btn.disabled = false; }
+    });
+    m.body.addEventListener('click', (e) => { if (e.target.closest('[data-back]')) { m.close(); signIn(); } });
+  }
+  function signInMfa(challenge) {
+    const m = modal('Two-factor authentication', `<p style="margin:0 0 16px;color:var(--ink-3)">Enter the 6-digit code from your authenticator app, or a recovery code.</p>
+      <form id="wl-acc-mfa" class="wl-acc-form">
+        <label><span class="wl-label">Authentication code</span><input class="input" name="code" required autocomplete="one-time-code" inputmode="numeric" style="text-align:center;letter-spacing:.3em;font-size:20px"></label>
+        <p class="wl-acc-err muted" hidden></p>
+        <button class="btn solid" type="submit" style="width:100%;margin-top:8px">Verify</button>
+      </form>`);
+    m.body.querySelector('#wl-acc-mfa').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const form = e.target, btn = form.querySelector('button[type=submit]');
+      btn.disabled = true; showAccError(m.body, '');
+      try {
+        const r = await WT.account.mfa(challenge, String(new FormData(form).get('code') || ''));
+        await handleAuthResponse(m, r);
+      } catch (err) {
+        showAccError(m.body, 'Could not reach WUNDERLAND Account. Check your connection and try again.');
+      } finally { btn.disabled = false; }
     });
   }
   function newAccount() {

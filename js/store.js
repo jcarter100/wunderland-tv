@@ -236,5 +236,28 @@
     reset() { localStorage.removeItem(KEY); S = freshState(); save(true); },
     switchTo(id) { S.current = id; if (id && !S.users[id]) S.users[id] = newUser(); save(true); },
     addAccount(name) { const id = uid('acc'); const mono = name.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase() || 'U'; const handle = '@' + name.toLowerCase().replace(/[^a-z0-9]+/g, '.').replace(/^\.|\.$/g, '') ; S.accounts.push({ id, name, handle, mono, desc: '', created: Date.now() }); S.users[id] = newUser(); S.current = id; save(true); return id; },
+    /* Link a WUNDERLAND Account (from music.wunderland.gg) to a local TV profile. TV data stays in this browser, keyed by wl:<id>. */
+    linkWunderland(user) {
+      const id = 'wl:' + user.id;
+      const mono = String(user.displayName || user.username || 'U').split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase() || 'U';
+      const handle = '@' + user.username;
+      let acc = S.accounts.find((a) => a.id === id);
+      if (!acc) {
+        acc = { id: id, name: user.displayName || user.username, handle: handle, mono: mono, desc: '', created: Date.now(), wunderland: true, username: user.username };
+        S.accounts.push(acc);
+        S.users[id] = newUser();
+      } else {
+        acc.name = user.displayName || acc.name;
+        acc.handle = handle;
+        acc.mono = mono;
+        acc.wunderland = true;
+        acc.username = user.username;
+      }
+      save(true);
+      return id;
+    },
+    clearStaleWunderland() {
+      if (S.current && String(S.current).indexOf('wl:') === 0) { S.current = null; save(true); }
+    },
   };
 })(window.WT);

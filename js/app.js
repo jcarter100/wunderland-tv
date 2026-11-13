@@ -92,15 +92,21 @@
       <button data-act="keys">${icon('keyboard')}<span>Keyboard shortcuts</span></button>`, {
       onAct: (a) => {
         if (a === 'switch') { setTimeout(() => WT.accountMenu(anchor), 0); return; }
-        if (a === 'signout') { WT.store.switchTo(null); WT.emit('account'); WT.toast('Signed out'); }
+        if (a === 'signout') {
+          const acc = WT.store.me();
+          const go = () => { WT.store.switchTo(null); WT.emit('account'); WT.toast('Signed out'); };
+          if (acc && acc.wunderland && WT.account) WT.account.logout().then(go).catch(go);
+          else go();
+        }
         if (a === 'keys') WT.ui.shortcuts();
         if (a.startsWith('theme:')) { s.theme = a.slice(6); WT.store.save(); WT.applyTheme(); }
       } });
   }
   WT.accountMenu = function (anchor) {
     const S = st();
-    WT.ui.menu(anchor, `<div class="msec">Accounts on this browser</div>${S.accounts.map((a) => `<button data-act="acc:${a.id}">${WT.ui.accHex(a, 32)}<span><b style="font-family:var(--display);font-weight:600">${esc(a.name)}</b><br><small class="muted">${esc(a.handle)}</small></span>${a.id === S.current ? `<span class="tick">${icon('check')}</span>` : ''}</button>`).join('')}<hr><button data-act="add">${icon('plus')}<span>Add account</span></button>`, {
-      onAct: (a) => { if (a === 'add') return WT.ui.newAccount(); const id = a.slice(4); if (id !== S.current) { WT.store.switchTo(id); WT.emit('account'); WT.toast('Switched to ' + WT.store.me().name); } } });
+    const label = (a) => a.wunderland ? 'WUNDERLAND Account' : 'This browser only';
+    WT.ui.menu(anchor, `<div class="msec">Accounts</div>${S.accounts.map((a) => `<button data-act="acc:${a.id}">${WT.ui.accHex(a, 32)}<span><b style="font-family:var(--display);font-weight:600">${esc(a.name)}</b><br><small class="muted">${esc(a.handle)} · ${label(a)}</small></span>${a.id === S.current ? `<span class="tick">${icon('check')}</span>` : ''}</button>`).join('')}<hr><button data-act="wl">${icon('user')}<span>Sign in with WUNDERLAND Account</span></button><button data-act="add">${icon('plus')}<span>Add a local account</span></button>`, {
+      onAct: (a) => { if (a === 'add') return WT.ui.newAccount(); if (a === 'wl') return WT.ui.signIn('Sign in with your WUNDERLAND Account.'); const id = a.slice(4); if (id !== S.current) { WT.store.switchTo(id); WT.emit('account'); WT.toast('Switched to ' + WT.store.me().name); } } });
   };
 
   /* ---------- sidebar ---------- */
@@ -120,7 +126,7 @@
         : `<div class="side-sec side-signin">Sign in to like videos, comment, and subscribe.<br><button class="btn line" data-signin>${icon('user')} Sign in</button></div>`}
       ${exploreCats.length ? `<div class="side-sec"><div class="side-title">Explore</div>${exploreCats.map((c) => item('#/home?c=' + encodeURIComponent(c), icon(CAT_ICON[c] || 'hex'), c)).join('')}</div>` : ''}
       <div class="side-sec">${item('#/settings', icon('gear'), 'Settings')}<a class="side-item" href="#" data-shortcuts>${icon('keyboard')}<span>Shortcuts</span></a></div>
-      <div class="side-foot"><b>WUNDERLAND TV</b>About · Press · Terms · Privacy<br>A fictional platform in the Wunderland style. All state is local to this browser.<br>© ${new Date().getFullYear()} WUNDERLAND TV (demo) · tv.wunderland.gg</div>`;
+      <div class="side-foot"><b>WUNDERLAND TV</b>About · Press · Terms · Privacy<br>A Wunderland video platform. Watch history, playlists and uploads stay on this site. Sign in with your WUNDERLAND Account (shared with music.wunderland.gg).<br>© ${new Date().getFullYear()} WUNDERLAND TV · tv.wunderland.gg</div>`;
     markActive();
   }
   function markActive() {
@@ -182,6 +188,7 @@
     WT.applyTheme();
     WT.player = WT.createPlayer();
     topbar(); sidebar();
+    if (WT.account && WT.account.refresh) WT.account.refresh().catch(() => {});
     try { await WT.store.loadUploads(); } catch (e) { /* ignore */ }
     window.addEventListener('hashchange', WT.route);
     WT.route();

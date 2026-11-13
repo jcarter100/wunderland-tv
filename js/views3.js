@@ -193,7 +193,7 @@
       const t = e.target.closest('[data-theme-pick]'); if (t) { s.theme = t.dataset.themePick; WT.store.save(); WT.applyTheme(); WT.route(); return; }
       const b = e.target.closest('[data-x]'); if (!b) return; const x = b.dataset.x;
       if (x === 'switch') WT.accountMenu(b);
-      if (x === 'signout') { WT.store.switchTo(null); WT.emit('account'); WT.toast('Signed out'); }
+      if (x === 'signout') { const acc = WT.store.me(); const go = () => { WT.store.switchTo(null); WT.emit('account'); WT.toast('Signed out'); }; if (acc && acc.wunderland && WT.account) WT.account.logout().then(go).catch(go); else go(); }
       if (x === 'add') WT.ui.newAccount();
       if (x === 'pausehist') { u.historyPaused = !u.historyPaused; WT.store.save(); WT.route(); }
       if (x === 'clearhist') WT.ui.confirmBox('Clear watch history?', 'All watch history for this account will be removed.', 'Clear', () => { u.history = []; WT.store.save(); WT.route(); });

@@ -4,7 +4,7 @@ A video platform with YouTube's core features, built in the visual language of *
 
 **The site ships with no videos.** It has eight fictional channels (names, avatars, banners, about text and subscriber counts) and nothing else. Every video is uploaded by a visitor: it's stored in that visitor's browser and appears on their channel, in the home feed, in search, in Shorts (if vertical or square) and in history.
 
-Built to be hosted at **https://tv.wunderland.gg**. It's a static front-end app: plain HTML, CSS and JavaScript with no build step and no dependencies. All state lives in the browser. Settings, accounts, subscriptions, history, playlists and comments are stored in `localStorage` (key `wunderlandtv.v1`, schema version 2). Data saved under the key from before the rename (`wundertube.v1`) is copied forward automatically, and the old key is left in place (with its seed-derived entries stripped the same way). Data from the earlier seeded build (schema v1) is migrated on first load. Anything that pointed at the removed seed videos is dropped: history, likes, Watch later, playlist items, comments and notifications. The seeded "Sunday screening" playlist and seeded searches go too. Accounts, subscriptions, settings, your own playlists, comments on your uploads, and the uploads themselves are kept. Uploaded video files are stored in IndexedDB. The database keeps its original name, `wundertube`, so earlier uploads stay readable.
+Built to be hosted at **https://tv.wunderland.gg**. It's a static front-end app: plain HTML, CSS and JavaScript with no build step and no dependencies. All state lives in the browser. Settings, subscriptions, history, playlists and comments are stored in `localStorage` (key `wunderlandtv.v1`, schema version 2). Sign-in can use a WUNDERLAND Account (same users database as music.wunderland.gg); TV content is still stored only in this browser, under that account. Data saved under the key from before the rename (`wundertube.v1`) is copied forward automatically, and the old key is left in place (with its seed-derived entries stripped the same way). Data from the earlier seeded build (schema v1) is migrated on first load. Anything that pointed at the removed seed videos is dropped: history, likes, Watch later, playlist items, comments and notifications. The seeded "Sunday screening" playlist and seeded searches go too. Accounts, subscriptions, settings, your own playlists, comments on your uploads, and the uploads themselves are kept. Uploaded video files are stored in IndexedDB. The database keeps its original name, `wundertube`, so earlier uploads stay readable.
 
 ## Run it
 
@@ -65,13 +65,13 @@ Share links, the embed code, the canonical tag and the Open Graph/Twitter tags a
 
   The file is stored in IndexedDB, so it survives reloads. It appears on your channel, in feeds, search and notifications.
 - **Studio:** channel stats and a table of your videos and shorts with visibility, date, views, comments and like ratio. You can edit a video (details, visibility, re-capture or upload a new thumbnail) and delete it (this also removes the file from IndexedDB).
-- **Accounts:** three local demo profiles plus "add account". Each has its own subscriptions, history, playlists and ratings. Signed-out mode shows sign-in prompts.
+- **Accounts:** sign in with a **WUNDERLAND Account** (the same account as music.wunderland.gg). Watch history, playlists, comments and uploads stay on this site, in this browser, under that account. Local demo profiles and “add a local account” still work and are labelled “This browser only”.
 - **Settings:** Pearl, Graphite (dark) or Match device theme; monochrome thumbnails on/off; ticker; reduce motion; autoplay; subtitles default; hover preview; export your data as JSON; reset.
 - **Responsive:** works down to phone width, with a drawer sidebar, an expanding search, a stacked watch page and full-screen Shorts.
 
 ## Not included, or only partly done
 
-- No real backend. Accounts, comments, likes and view counts are local to this browser, and "other users" are simulated.
+- Video data is still local to this browser: comments, likes, view counts and uploads are not on a shared TV server, and “other users” are simulated. Sign-in uses the WUNDERLAND Account service on music.wunderland.gg; the two sites do not share video or music libraries.
 - No live streaming, Premieres, Stories, community posts, memberships, monetization, ads, or real push/email notifications.
 - No adaptive or quality selection and no downloads. Uploads play at their original quality.
 - No subtitle upload. The subtitles button says "Subtitles unavailable".
