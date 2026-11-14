@@ -44,14 +44,14 @@
       box.classList.remove('hidden');
     };
     const hl = (t, v) => { if (!v) return esc(t); const i = t.toLowerCase().indexOf(v); return i < 0 ? `<b>${esc(t)}</b>` : esc(t.slice(0, i + v.length)) + `<b>${esc(t.slice(i + v.length))}</b>`; };
-    const go = (text) => { text = text.trim(); if (!text) return; const uu = u(); if (uu && !uu.historyPaused) { uu.searches = [text].concat(uu.searches.filter((s) => s !== text)).slice(0, 20); WT.store.save(); } box.classList.add('hidden'); inp.blur(); $('#topbar').classList.remove('searching'); WT.go('#/results?q=' + encodeURIComponent(text)); };
+    const go = (text) => { text = text.trim(); if (!text) return; WT.store.addSearch(text); box.classList.add('hidden'); inp.blur(); $('#topbar').classList.remove('searching'); WT.go('#/results?q=' + encodeURIComponent(text)); };
     inp.addEventListener('focus', build); inp.addEventListener('input', build);
     inp.addEventListener('keydown', (e) => {
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (!items.length) return; sel = (sel + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length; $$('a', box).forEach((a, i) => a.classList.toggle('sel', i === sel)); inp.value = items[sel].t; }
       if (e.key === 'Escape') { box.classList.add('hidden'); inp.blur(); }
     });
     inp.addEventListener('blur', () => setTimeout(() => box.classList.add('hidden'), 150));
-    box.addEventListener('mousedown', (e) => { e.preventDefault(); const rm = e.target.closest('[data-rm]'); if (rm) { u().searches = u().searches.filter((s) => s !== rm.dataset.rm); WT.store.save(); build(); return; } const a = e.target.closest('[data-i]'); if (a) { inp.value = items[+a.dataset.i].t; go(inp.value); } });
+    box.addEventListener('mousedown', (e) => { e.preventDefault(); const rm = e.target.closest('[data-rm]'); if (rm) { WT.store.removeSearch(rm.dataset.rm); build(); return; } const a = e.target.closest('[data-i]'); if (a) { inp.value = items[+a.dataset.i].t; go(inp.value); } });
     form.addEventListener('submit', (e) => { e.preventDefault(); go(inp.value); });
     clr.onclick = () => { inp.value = ''; inp.focus(); build(); };
   }
@@ -75,15 +75,15 @@
     if (!WT.ui.requireAuth('Sign in to see notifications from your subscriptions.')) return;
     const list = WT.store.notifications();
     const el = WT.ui.menu(anchor, `<div class="notif-head"><span>Notifications</span><span style="display:flex;gap:4px"><button data-act="readall" style="width:auto;padding:4px 8px">Mark all read</button><a href="#/settings" style="width:auto;padding:6px">${icon('gear')}</a></span></div>
-      ${list.length ? list.map((n) => { const v = n.vid ? WT.store.getVideo(n.vid) : null; return `<a class="notif ${n.unread ? 'unread' : ''}" href="${v ? (v.short ? '#/shorts/' : '#/watch/') + esc(v.id) : '#/'}" data-nid="${esc(n.id)}">${WT.ui.chHex(n.ch, 44)}<span class="ntext">${n.text}<small>${ago(n.ts)}</small></span>${v ? `<img src="${esc(v.thumb)}" alt="">` : ''}</a>`; }).join('') : '<div class="notif-empty">Your notifications live here. Subscribe to channels to get notified about new videos.</div>'}`,
-      { cls: 'notif-panel', onAct: (a) => { if (a === 'readall') { const u = WT.store.U(); list.forEach((n) => { if (!u.notifRead.includes(n.id)) u.notifRead.push(n.id); }); WT.store.save(); topbar(); } } });
-    if (el) el.addEventListener('click', (e) => { const a = e.target.closest('[data-nid]'); if (a) { const u = WT.store.U(); if (!u.notifRead.includes(a.dataset.nid)) u.notifRead.push(a.dataset.nid); WT.store.save(); setTimeout(topbar, 0); } });
+      ${list.length ? list.map((n) => { const v = n.vid ? WT.store.getVideo(n.vid) : null; return `<a class="notif ${n.unread ? 'unread' : ''}" href="${v ? (v.short ? '#/snips/' : '#/watch/') + esc(v.id) : '#/'}" data-nid="${esc(n.id)}">${WT.ui.chHex(n.ch, 44)}<span class="ntext">${n.text}<small>${ago(n.ts)}</small></span>${v ? `<img src="${esc(v.thumb)}" alt="">` : ''}</a>`; }).join('') : '<div class="notif-empty">Your notifications live here. Subscribe to channels to get notified about new videos.</div>'}`,
+      { cls: 'notif-panel', onAct: (a) => { if (a === 'readall') { WT.store.markRead('all'); topbar(); sidebar(); } } });
+    if (el) el.addEventListener('click', (e) => { const a = e.target.closest('[data-nid]'); if (a) { WT.store.markRead([a.dataset.nid]); setTimeout(() => { topbar(); sidebar(); }, 0); } });
   }
   function profileMenu(anchor) {
     const acc = WT.store.me(); const s = st().settings;
-    WT.ui.menu(anchor, `<div class="mh">${WT.ui.accHex(acc, 42)}<div><b>${esc(acc.name)}</b><small>${esc(acc.handle)}</small><br><a href="#/channel/u:${esc(acc.id)}">View your channel</a></div></div><hr>
-      <button data-act="switch">${icon('users')}<span>Switch account</span><span class="tick">›</span></button>
-      <button data-act="signout">${icon('signout')}<span>Sign out</span></button><hr>
+    WT.ui.menu(anchor, `<div class="mh">${WT.ui.accHex(acc, 42)}<div><b>${esc(acc.name)}</b><small>${esc(acc.handle)}</small><br><a href="#/channel/${esc(acc.ch)}">View your channel</a></div></div><hr>
+      <a href="${esc(WT.account.manageUrl())}" target="_blank" rel="noopener">${icon('gear')}<span>Manage WUNDERLAND Account</span></a>
+      <button data-act="signout">${icon('signout')}<span>Sign out (TV + Music)</span></button><hr>
       <a href="#/studio">${icon('studio')}<span>WUNDERLAND TV Studio</span></a>
       <a href="#/library">${icon('library')}<span>You</span></a><hr>
       <div class="msec">Appearance</div>
@@ -91,24 +91,11 @@
       <a href="#/settings">${icon('gear')}<span>Settings</span></a>
       <button data-act="keys">${icon('keyboard')}<span>Keyboard shortcuts</span></button>`, {
       onAct: (a) => {
-        if (a === 'switch') { setTimeout(() => WT.accountMenu(anchor), 0); return; }
-        if (a === 'signout') {
-          const acc = WT.store.me();
-          const go = () => { WT.store.switchTo(null); WT.emit('account'); WT.toast('Signed out'); };
-          if (acc && acc.wunderland && WT.account) WT.account.logout().then(go).catch(go);
-          else go();
-        }
+        if (a === 'signout') WT.store.signOut().then(() => { WT.emit('account'); WT.toast('Signed out'); }, (e) => WT.toast(e.message));
         if (a === 'keys') WT.ui.shortcuts();
         if (a.startsWith('theme:')) { s.theme = a.slice(6); WT.store.save(); WT.applyTheme(); }
       } });
   }
-  WT.accountMenu = function (anchor) {
-    const S = st();
-    const label = (a) => a.wunderland ? 'WUNDERLAND Account' : 'This browser only';
-    WT.ui.menu(anchor, `<div class="msec">Accounts</div>${S.accounts.map((a) => `<button data-act="acc:${a.id}">${WT.ui.accHex(a, 32)}<span><b style="font-family:var(--display);font-weight:600">${esc(a.name)}</b><br><small class="muted">${esc(a.handle)} · ${label(a)}</small></span>${a.id === S.current ? `<span class="tick">${icon('check')}</span>` : ''}</button>`).join('')}<hr><button data-act="wl">${icon('user')}<span>Sign in with WUNDERLAND Account</span></button><button data-act="add">${icon('plus')}<span>Add a local account</span></button>`, {
-      onAct: (a) => { if (a === 'add') return WT.ui.newAccount(); if (a === 'wl') return WT.ui.signIn('Sign in with your WUNDERLAND Account.'); const id = a.slice(4); if (id !== S.current) { WT.store.switchTo(id); WT.emit('account'); WT.toast('Switched to ' + WT.store.me().name); } } });
-  };
-
   /* ---------- sidebar ---------- */
   let lastCatsKey = null;
   const currentCats = () => [...new Set(WT.store.allVideos({ feed: true }).filter((v) => !v.short).map((v) => v.cat))].sort();
@@ -119,14 +106,14 @@
     const chans = u ? u.subs.map((id) => WT.store.getChannel(id)).filter(Boolean) : [];
     const newIds = new Set(WT.store.notifications().filter((n) => n.unread && n.vid).map((n) => n.ch && n.ch.id));
     const exploreCats = currentCats(); lastCatsKey = exploreCats.join('|');
-    $('#sidebar').innerHTML = `<div class="side-sec rail-sec">${item('#/', icon('home'), 'Home')}${item('#/shorts', icon('shorts'), 'Shorts')}${item('#/subscriptions', icon('subs'), 'Subscriptions')}${item('#/library', icon('library'), 'You')}</div>
-      ${acc ? `<div class="side-sec"><div class="side-title">You ›</div>${item('#/channel/u:' + acc.id, icon('user'), 'Your channel')}${item('#/history', icon('history'), 'History')}${item('#/playlists', icon('playlist'), 'Playlists')}${item('#/studio', icon('studio'), 'Your videos')}${item('#/playlist/WL', icon('clock'), 'Watch later')}${item('#/playlist/LL', icon('like'), 'Liked videos')}
+    $('#sidebar').innerHTML = `<div class="side-sec rail-sec">${item('#/', icon('home'), 'Home')}${item('#/snips', icon('shorts'), 'Snips')}${item('#/subscriptions', icon('subs'), 'Subscriptions')}${item('#/library', icon('library'), 'You')}</div>
+      ${acc ? `<div class="side-sec"><div class="side-title">You ›</div>${item('#/channel/' + acc.ch, icon('user'), 'Your channel')}${item('#/history', icon('history'), 'History')}${item('#/playlists', icon('playlist'), 'Playlists')}${item('#/studio', icon('studio'), 'Your videos')}${item('#/playlist/WL', icon('clock'), 'Watch later')}${item('#/playlist/LL', icon('like'), 'Liked videos')}
         ${u.playlists.slice(0, 5).map((p) => item('#/playlist/' + p.id, icon('list'), p.name)).join('')}</div>
         <div class="side-sec"><div class="side-title">Subscriptions</div>${chans.map((c) => item('#/channel/' + c.id, WT.ui.chHex(c, 24), c.name, newIds.has(c.id) ? '<span class="dot" title="New videos"></span>' : '')).join('') || '<p class="muted" style="padding:0 12px;font-size:12.5px">No subscriptions yet.</p>'}${chans.length ? item('#/subscriptions/manage', icon('list'), 'All subscriptions') : ''}</div>`
         : `<div class="side-sec side-signin">Sign in to like videos, comment, and subscribe.<br><button class="btn line" data-signin>${icon('user')} Sign in</button></div>`}
       ${exploreCats.length ? `<div class="side-sec"><div class="side-title">Explore</div>${exploreCats.map((c) => item('#/home?c=' + encodeURIComponent(c), icon(CAT_ICON[c] || 'hex'), c)).join('')}</div>` : ''}
       <div class="side-sec">${item('#/settings', icon('gear'), 'Settings')}<a class="side-item" href="#" data-shortcuts>${icon('keyboard')}<span>Shortcuts</span></a></div>
-      <div class="side-foot"><b>WUNDERLAND TV</b>About · Press · Terms · Privacy<br>A Wunderland video platform. Watch history, playlists and uploads stay on this site. Sign in with your WUNDERLAND Account (shared with music.wunderland.gg).<br>© ${new Date().getFullYear()} WUNDERLAND TV · tv.wunderland.gg</div>`;
+      <div class="side-foot"><b>WUNDERLAND TV</b>About · Press · Terms · Privacy<br>A video platform in the Wunderland style.<br>© ${new Date().getFullYear()} WUNDERLAND TV · tv.wunderland.gg</div>`;
     markActive();
   }
   function markActive() {
@@ -142,6 +129,7 @@
     const parts = path.split('/').filter(Boolean).map(decodeURIComponent);
     const q = new URLSearchParams(qs || '');
     let view = parts[0] || 'home';
+    if (view === 'shorts') { history.replaceState(null, '', location.hash.replace('#/shorts', '#/snips')); view = 'snips'; } // old links
     if (view === 'home' && !parts.length) view = 'home';
     WT.ui.closeMenu();
     $$('.modal-back').forEach((m) => m._close && m._close());
@@ -149,8 +137,8 @@
     // player: move to mini when leaving the watch page while playing
     const P = WT.player;
     if (view !== 'watch' && P.current && !P.isMini) {
-      if ((!P.video.paused || WT._forceMini) && view !== 'shorts') P.toMini(); else P.stop();
-    } else if (view === 'shorts' && P.isMini) P.stop();
+      if ((!P.video.paused || WT._forceMini) && view !== 'snips') P.toMini(); else P.stop();
+    } else if (view === 'snips' && P.isMini) P.stop();
     WT._forceMini = false;
     if (view !== 'watch') lastNonWatch = location.hash || '#/';
     document.body.classList.remove('watch-page', 'drawer-open');
@@ -159,10 +147,28 @@
     const oldMain = $('#main'); const main = oldMain.cloneNode(false); oldMain.replaceWith(main);
     document.title = 'WUNDERLAND TV';
     try { cleanup = fn(main, parts, q) || null; } catch (e) { console.error(e); main.innerHTML = `<div class="page"><div class="empty"><div class="display">Something <em>broke.</em></div><p>${esc(e.message)}</p><a class="btn" href="#/">Home</a></div></div>`; }
-    if (view !== 'shorts') window.scrollTo(0, 0);
+    if (view !== 'snips') window.scrollTo(0, 0);
     if (currentCats().join('|') !== lastCatsKey) sidebar(); else markActive();
     const inp = $('#q'); if (inp && view === 'results') inp.value = q.get('q') || ''; else if (inp && document.activeElement !== inp) inp.value = '';
+    maybeRefresh(view);
   };
+  /* keep the shared catalog fresh: re-fetch on navigation when the cache is older than 15 s and re-render if something changed
+     (never while watching, so playback isn't interrupted) */
+  let refreshing = false;
+  function maybeRefresh(view) {
+    if (refreshing || Date.now() - WT.store.lastRefresh < 15000) return;
+    refreshing = true;
+    const at = location.hash;
+    WT.store.refresh().then((changed) => {
+      refreshing = false; if (!changed) return;
+      topbar(); sidebar();
+      if (location.hash === at && !['watch', 'snips', 'upload'].includes(view) && !document.querySelector('.modal-back') && !(document.activeElement && document.activeElement.closest('#main input, #main textarea'))) WT.route();
+    }, () => { refreshing = false; });
+  }
+  async function poll() {
+    if (document.hidden || !WT.store.me()) return;
+    try { if (await WT.store.pollNotifications()) { topbar(); sidebar(); } } catch (e) { /* offline: try again later */ }
+  }
   WT.views.upload = (main, parts, q) => { WT.views.studio(main, [], q); if (WT.ui.requireAuth('Sign in to upload videos.')) setTimeout(() => WT.upload(), 0); };
   WT.views.notfound = (main) => { main.innerHTML = `<div class="page"><div class="empty"><div class="display">404<em>.</em></div><p>This page isn’t part of the system.</p><a class="btn" href="#/">Return home →</a></div></div>`; };
   WT.on('gomini', () => { WT._forceMini = true; WT.go(lastNonWatch && !lastNonWatch.startsWith('#/watch') ? lastNonWatch : '#/'); });
@@ -187,9 +193,13 @@
   async function boot() {
     WT.applyTheme();
     WT.player = WT.createPlayer();
+    try { await WT.store.init(); } catch (e) {
+      $('#main').innerHTML = `<div class="page"><div class="empty"><div class="display">Can’t reach <em>WUNDERLAND TV.</em></div><p>${esc(e.message)}</p><button class="btn" onclick="location.reload()">Try again</button></div></div>`;
+      return;
+    }
     topbar(); sidebar();
-    if (WT.account && WT.account.refresh) WT.account.refresh().catch(() => {});
-    try { await WT.store.loadUploads(); } catch (e) { /* ignore */ }
+    setInterval(poll, 45000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
     window.addEventListener('hashchange', WT.route);
     WT.route();
     // allow dropping a video anywhere to start an upload

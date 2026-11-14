@@ -1,40 +1,36 @@
 # WUNDERLAND TV
 
-A video platform with YouTube's core features, built in the visual language of **wunderlandcorporation.com**. Everything is pearl and graphite, with Sora display type, square corners, uppercase tracked labels, hexagon marks, a ◆ ticker and monochrome imagery.
+Videos, Snips and channels at **https://tv.wunderland.gg**, built in the visual language of wunderlandcorporation.com. You sign in with your **WUNDERLAND Account**, the same account as music.wunderland.gg. The two sites stay separate: only the account is shared.
 
-**The site ships with no videos.** It has eight fictional channels (names, avatars, banners, about text and subscriber counts) and nothing else. Every video is uploaded by a visitor: it's stored in that visitor's browser and appears on their channel, in the home feed, in search, in Shorts (if vertical or square) and in history.
+## Architecture
 
-Built to be hosted at **https://tv.wunderland.gg**. It's a static front-end app: plain HTML, CSS and JavaScript with no build step and no dependencies. All state lives in the browser. Settings, subscriptions, history, playlists and comments are stored in `localStorage` (key `wunderlandtv.v1`, schema version 2). Sign-in can use a WUNDERLAND Account (same users database as music.wunderland.gg); TV content is still stored only in this browser, under that account. Data saved under the key from before the rename (`wundertube.v1`) is copied forward automatically, and the old key is left in place (with its seed-derived entries stripped the same way). Data from the earlier seeded build (schema v1) is migrated on first load. Anything that pointed at the removed seed videos is dropped: history, likes, Watch later, playlist items, comments and notifications. The seeded "Sunday screening" playlist and seeded searches go too. Accounts, subscriptions, settings, your own playlists, comments on your uploads, and the uploads themselves are kept. Uploaded video files are stored in IndexedDB. The database keeps its original name, `wundertube`, so earlier uploads stay readable.
+- **Front-end (this repo):** a static GitHub Pages site with plain HTML, CSS and JavaScript, no build step, and hash routing. `index.html` loads `js/*.js`.
+- **Backend:** the WUNDERLAND server at `https://music.wunderland.gg/api/tv/*`, from the `wunderland-music` repo (`src/lib/tv`, `src/app/api/tv`). TV has its own database and upload storage, separate from Music. Channels link to the WUNDERLAND Account, and TV stores no email or password.
+- **Sign-in (`js/account.js`):** talks to `/api/account/sso/*` with `credentials: 'include'`. The session cookie is `Domain=.wunderland.gg`, so signing in or out on either site applies to both. Every write sends the `X-CSRF-Token` header, which is checked against the signed `wl_csrf` cookie.
+- **Data store (`js/store.js`):** a synchronous cache of `GET /api/tv/bootstrap`. Writes update the cache optimistically and roll back if the server refuses. Device preferences (theme, volume, autoplay) stay in `localStorage`.
+- **Content:** nothing is seeded. There are no sample videos, no fictional channels, and no padded counts. Every view, like and subscriber count is real.
+- **Uploads:** sent in resumable 4 MB chunks. The server checks each file with ffprobe, which records the real duration and size and refuses files without a video stream. Limits for now: 40 MB per file, 60 MB per channel, and 150 MB for TV overall, because the server volume is small. Snips must be 90 seconds or shorter.
 
-## Run it
+Older data from the previous browser-only build (localStorage / IndexedDB) is not migrated to the server.
 
-Serve the folder with any static server, then open the printed URL:
+## Run locally
+
+Run the backend at `http://localhost:3000` with `ACCOUNT_ORIGINS=http://localhost:8080 COOKIE_SECURE=false`. Then serve this folder:
 
 ```bash
-cd wunderland-tv
-python3 -m http.server 8080      # → http://localhost:8080
-# or
-npx serve .                      # → http://localhost:3000
+python3 -m http.server 8080      # → http://localhost:8080 (talks to localhost:3000)
 ```
 
-**Opening `index.html` directly (file://)** works in Chrome and Edge. It was tested: fonts, localStorage, IndexedDB uploads and playback all work. Other browsers handle file:// storage less predictably (Firefox isolates storage per file, and Safari may restrict it), so serving the folder is still recommended. It uses hash routing, so no rewrite rules are needed.
+To point a build at another backend, run `localStorage.WL_ACCOUNT_URL = 'https://…'` in the browser console.
 
-No internet connection is needed once the page has loaded: uploaded videos play from the browser's own storage.
+## Hosting
 
-## Hosting (GitHub Pages at tv.wunderland.gg)
-
-This folder deploys as-is:
-
-- `CNAME` contains `tv.wunderland.gg`, which tells GitHub Pages to use that custom domain.
-- `.nojekyll` makes GitHub Pages serve the files untouched, without Jekyll processing.
-- Push the folder's contents to the root of the Pages branch, then add a DNS `CNAME` record pointing `tv` → `<your-user>.github.io`.
-
-Share links, the embed code, the canonical tag and the Open Graph/Twitter tags all use the absolute base `https://tv.wunderland.gg/`, set in `js/core.js` as `WT.SITE.url`. Everything else uses relative paths, so the site works on any host or path, including localhost. The social preview image is `assets/og-image.jpg` (1200×630).
+`CNAME` → `tv.wunderland.gg`, and `.nojekyll` makes Pages serve the files untouched. Share links and OG tags use `https://tv.wunderland.gg/`.
 
 ## Features
 
-- **Shell:** top bar with a search box that suggests titles, channels, tags and recent searches (arrow keys, Enter, Esc, and removing a history entry all work; `/` focuses the box). Also a Create button, a notifications bell with unread badge and a "mark all read" option, and a profile menu (switch or add accounts, your channel, Studio, theme, settings, shortcuts, sign out). The sidebar collapses: full width, then a mini rail, then an overlay drawer on the watch page and on mobile. It lists Home, Shorts, Subscriptions, You, History, Playlists, Your videos, Watch later, Liked videos, your playlists, subscribed channels with new-video dots, and Explore categories (only the categories that have videos).
-- **Home:** a ◆ channel ticker, category chips, a card grid (thumbnail, duration, watched-progress bar, channel hexagon, views, relative date), a Shorts shelf, hover-to-preview inline playback, and a ⋮ menu on each card. With no videos it shows a "No videos yet" state with an Upload button and the channel list. Every list in the app has its own empty state: Shorts, search, channel tabs, Subscriptions, History, Watch later, Liked, playlists and Studio.
+- **Shell:** top bar with a search box that suggests titles, channels, tags and recent searches (arrow keys, Enter, Esc, and removing a history entry all work; `/` focuses the box). Also a Create button, a notifications bell with unread badge and a "mark all read" option, and a profile menu (manage your WUNDERLAND Account, your channel, Studio, theme, settings, shortcuts, sign out). The sidebar collapses: full width, then a mini rail, then an overlay drawer on the watch page and on mobile. It lists Home, Snips, Subscriptions, You, History, Playlists, Your videos, Watch later, Liked videos, your playlists, subscribed channels with new-video dots, and Explore categories (only the categories that have videos).
+- **Home:** a ◆ channel ticker, category chips, a card grid (thumbnail, duration, watched-progress bar, channel hexagon, views, relative date), a Snips shelf, hover-to-preview inline playback, and a ⋮ menu on each card. With no videos it shows a "No videos yet" state with an Upload button and the channel list. Every list in the app has its own empty state: Snips, search, channel tabs, Subscriptions, History, Watch later, Liked, playlists and Studio.
 - **Watch page:** a custom HTML5 player with:
   - play/pause, a seek bar with buffered range, hover time and chapter tooltip, and gaps between chapters
   - volume, speed (0.25–2×), loop (the subtitles button remains, but no subtitle tracks ship with the site)
@@ -50,8 +46,8 @@ Share links, the embed code, the canonical tag and the Open Graph/Twitter tags a
   - Watch position is saved and resumed.
 - **Comments:** post, reply, like/dislike, sort by Top or Newest, and edit and delete your own comments. On your own uploads you can also pin comments and give them a creator heart.
 - **Search:** results include matching channels. Filters cover upload date, type (video, short, channel, playlist), duration, features (subtitles, chapters, new) and sort order (relevance, date, views, rating).
-- **Channels:** banner, hexagon avatar, subscribe, and tabs for Home (featured video plus shelves), Videos (sort by Latest, Popular, Oldest), Shorts, Playlists and About (stats, joined date, links). You can search within a channel. You can also customize your own channel (name, handle, description).
-- **Shorts:** vertical snap-scroll feed with autoplay of the visible short, arrow keys or mouse wheel to move, like/dislike, a comments drawer, share, save, subscribe, mute, and a progress line.
+- **Channels:** banner, hexagon avatar, subscribe, and tabs for Home (featured video plus shelves), Videos (sort by Latest, Popular, Oldest), Snips, Playlists and About (stats, joined date, links). You can search within a channel. You can also customize your own channel (name, handle, description).
+- **Snips:** vertical snap-scroll feed with autoplay of the visible short, arrow keys or mouse wheel to move, like/dislike, a comments drawer, share, save, subscribe, mute, and a progress line.
 - **You pages:**
   - Subscriptions: feed plus a manage page.
   - Library.
@@ -60,14 +56,14 @@ Share links, the embed code, the canonical tag and the Open Graph/Twitter tags a
   - Playlists: create, rename, change visibility, delete, reorder (drag or ↑/↓), remove videos, play all, shuffle, and save a channel's playlist.
 - **Upload:** a 3-step dialog.
   1. Pick or drag in a local video.
-  2. Enter title, description (timestamps become chapters), category and tags, and choose a thumbnail: three frames captured automatically, or upload your own image. Shorts are detected automatically (vertical or square, up to 3 minutes).
+  2. Enter title, description (timestamps become chapters), category and tags, and choose a thumbnail: three frames captured automatically, or upload your own image. Snips are detected automatically (vertical or square, up to 3 minutes).
   3. Choose visibility (public, unlisted or private).
 
   The file is stored in IndexedDB, so it survives reloads. It appears on your channel, in feeds, search and notifications.
 - **Studio:** channel stats and a table of your videos and shorts with visibility, date, views, comments and like ratio. You can edit a video (details, visibility, re-capture or upload a new thumbnail) and delete it (this also removes the file from IndexedDB).
 - **Accounts:** sign in with a **WUNDERLAND Account** (the same account as music.wunderland.gg). Watch history, playlists, comments and uploads stay on this site, in this browser, under that account. Local demo profiles and “add a local account” still work and are labelled “This browser only”.
 - **Settings:** Pearl, Graphite (dark) or Match device theme; monochrome thumbnails on/off; ticker; reduce motion; autoplay; subtitles default; hover preview; export your data as JSON; reset.
-- **Responsive:** works down to phone width, with a drawer sidebar, an expanding search, a stacked watch page and full-screen Shorts.
+- **Responsive:** works down to phone width, with a drawer sidebar, an expanding search, a stacked watch page and full-screen Snips.
 
 ## Not included, or only partly done
 
@@ -83,3 +79,24 @@ Share links, the embed code, the canonical tag and the Open Graph/Twitter tags a
 Channel names, people and subscriber counts are fictional. The design evokes the Wunderland Corporation style but doesn't reuse its logo or artwork. The WUNDERLAND TV hexagon mark is original.
 
 Fonts are self-hosted: Sora, DM Sans and Inter, all under the SIL Open Font License.
+
+## Snips
+
+- **Feeds:** a full-screen vertical swipe feed with **For You** and **Following** tabs. For You ranks every public Snip by real engagement (likes, comments, remixes, views) and freshness, shows unseen Snips first, and applies a small daily shuffle. Following shows Snips from channels you subscribe to, newest first.
+- **Actions:** like/dislike, a comments drawer, share (the native share sheet where available), copy link, save, subscribe and mute.
+- **#hashtags:** in titles and descriptions they link to `#/hashtag/<tag>`.
+- **Use sound:** makes a new Snip with another Snip's audio. The server replaces your clip's audio with the original track using ffmpeg and credits the original. Each sound has its own page, `#/sound/<id>`, listing every Snip that uses it.
+- **Profile grid:** a channel's Snips tab.
+- **Links:** old `#/shorts/...` links redirect to `#/snips/...`.
+
+## Studio
+
+- Video and Snip management: edit details, thumbnails, visibility, delete.
+- **Analytics:** views per day for the last 28 days, subscribers, top content, remixes of your sounds, and storage use.
+- **Reports queue:** admins only. Dismiss a report or remove the video.
+
+## Not built yet
+
+- Duets (side-by-side compositing).
+- Live streaming, monetization, captions upload, and transcoding to multiple qualities: files play as uploaded.
+- Large uploads: these need more storage or a video service such as Mux.

@@ -1,4 +1,4 @@
-/* WUNDERLAND TV core: helpers, icons, persistent store (localStorage + IndexedDB), catalog. */
+/* WUNDERLAND TV core: helpers, icons, site identity. */
 window.WT = window.WT || {};
 (function (WT) {
   const $ = (s, r = document) => r.querySelector(s);
@@ -64,7 +64,7 @@ window.WT = window.WT || {};
     shuffle: 'M3 7h4l10 10h4M3 17h4l3-3M14 10l3-3h4M18 4l3 3-3 3M18 14l3 3-3 3', loop: 'M17 3l3 3-3 3M4 12V9a3 3 0 0 1 3-3h13M7 21l-3-3 3-3M20 12v3a3 3 0 0 1-3 3H4',
     user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0', users: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2 20a7 7 0 0 1 14 0M16 4a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 4 6', signout: 'M15 4h5v16h-5M10 8l-4 4 4 4M6 12h11',
     moon: 'M20 14.5A8.5 8.5 0 1 1 9.5 4 7 7 0 0 0 20 14.5z', keyboard: 'M2 6h20v12H2zM6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10', studio: 'M3 4h18v12H3zM8 20h8M12 16v4M10 8v4l3.5-2z',
-    film: 'M3 4h18v16H3zM7 4v16M17 4v16M3 8h4M3 12h4M3 16h4M17 8h4M17 12h4M17 16h4', flag: 'M5 21V4M5 4h12l-2 4 2 4H5', link: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
+    film: 'M3 4h18v16H3zM7 4v16M17 4v16M3 8h4M3 12h4M3 16h4M17 8h4M17 12h4M17 16h4', flag: 'M5 21V4M5 4h12l-2 4 2 4H5', note: 'M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z', remix: 'M4 7h12l-3-3M20 17H8l3 3M16 7l4 0M8 17H4', link: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
     mail: 'M3 5h18v14H3zM3 6l9 7 9-7', code: 'M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16', pin: 'M9 3h6l-1 6 4 3v2H6v-2l4-3zM12 14v7', heart: 'M12 20s-8-4.8-8-10.5A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 8 2.5C20 15.2 12 20 12 20z',
     comment: 'M3 4h18v13H8l-5 4z', reply: 'M9 7 4 12l5 5M4 12h11a5 5 0 0 1 5 5v2', image: 'M3 4h18v16H3zM3 16l5-5 5 5 3-3 5 5M15.5 9a1.5 1.5 0 1 0 0-.01', eye: 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
     eyeoff: 'M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.6 6.6C3.8 8.4 2 12 2 12s3.5 7 10 7a9.8 9.8 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2', lock: 'M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4',
@@ -77,7 +77,7 @@ window.WT = window.WT || {};
   const verified = () => `<svg class="verified" viewBox="0 0 24 24" aria-label="Verified"><path d="M7.5 2h9l4.5 10-4.5 10h-9L3 12z" fill="currentColor"/><path d="M8 12.5l2.7 2.7L16.5 9" stroke="var(--bg)" stroke-width="2" fill="none"/></svg>`;
 
   /* ---------- site identity ---------- */
-  WT.SITE = { name: 'WUNDERLAND TV', url: 'https://tv.wunderland.gg/' };
+  WT.SITE = { name: 'WUNDERLAND TV', url: (window.WT_CONFIG && window.WT_CONFIG.siteUrl) || location.origin + '/' };
   // absolute, canonical link for sharing (hash routes); the app itself keeps using relative paths
   WT.shareURL = (hash) => WT.SITE.url + (hash ? (hash[0] === '#' ? hash : '#' + hash) : '');
   WT.u = { $, $$, esc, h, uid, clamp, fmtTime, fmtCount, fmtFull, ago, fmtDate, hashStr, rng, linkify, parseChapters, parseTs, icon, logoMark, verified, DAY };

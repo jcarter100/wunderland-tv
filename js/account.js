@@ -1,4 +1,5 @@
-/* WUNDERLAND Account client: talks to music.wunderland.gg (same users table). TV data stays local. */
+/* WUNDERLAND Account client. One account for music.wunderland.gg and tv.wunderland.gg: sign-in lives on the music
+   backend (shared cookie on .wunderland.gg); TV content is served by its own API (/api/tv) and its own database. */
 (function (WT) {
   const musicHost = () => {
     try { const custom = localStorage.getItem('WL_ACCOUNT_URL'); if (custom) return custom.replace(/\/$/, ''); } catch (e) { /* ignore */ }
@@ -8,90 +9,40 @@
   const SITE = musicHost();
   let csrf = '';
   let user = null;
-  let ready = false;
 
   async function api(path, opt) {
     opt = opt || {};
     const headers = {};
     if (opt.body) headers['Content-Type'] = 'application/json';
-    if (opt.csrf || csrf) headers['X-CSRF-Token'] = opt.csrf || csrf;
-    const r = await fetch(SITE + path, {
-      method: opt.method || 'GET',
-      headers: headers,
-      body: opt.body ? JSON.stringify(opt.body) : undefined,
-      credentials: 'include',
-    });
+    if (csrf) headers['X-CSRF-Token'] = csrf;
+    let r;
+    try {
+      r = await fetch(SITE + path, { method: opt.method || 'GET', headers, body: opt.body ? JSON.stringify(opt.body) : undefined, credentials: 'include' });
+    } catch (e) { throw Object.assign(new Error('Network error — check your connection and try again.'), { status: 0 }); }
     const j = await r.json().catch(() => ({}));
     if (j && j.csrf) csrf = j.csrf;
-    return { status: r.status, j: j };
+    if (!r.ok) throw Object.assign(new Error((j && j.error) || 'Something went wrong (' + r.status + ').'), { status: r.status, data: j });
+    return j;
   }
-
-  function applyUser(next) {
-    user = next || null;
-    if (user && WT.store && WT.store.linkWunderland) {
-      const id = WT.store.linkWunderland(user);
-      const cur = WT.store.S.current;
-      if (!cur || String(cur).indexOf('wl:') === 0) WT.store.switchTo(id);
-    } else if (WT.store && WT.store.clearStaleWunderland) {
-      WT.store.clearStaleWunderland();
-    }
-    if (WT.emit) WT.emit('account');
-  }
-
+  async function ensureCsrf() { if (!csrf) await api('/api/account/sso/csrf'); return csrf; }
   async function refresh() {
-    try {
-      const r = await api('/api/account/sso/me');
-      if (r.status === 200) applyUser(r.j.user);
-      else applyUser(null);
-    } catch (e) {
-      applyUser(null);
-    } finally {
-      ready = true;
-    }
+    try { const j = await api('/api/account/sso/me'); user = j.user || null; } catch (e) { user = null; }
     return user;
   }
-
-  async function ensureCsrf() {
-    if (csrf) return csrf;
-    const r = await api('/api/account/sso/csrf');
-    csrf = (r.j && r.j.csrf) || '';
-    return csrf;
-  }
-
-  async function login(fields) {
-    await ensureCsrf();
-    return api('/api/account/sso/login', { method: 'POST', body: fields, csrf: csrf });
-  }
-  async function signup(fields) {
-    await ensureCsrf();
-    return api('/api/account/sso/signup', { method: 'POST', body: fields, csrf: csrf });
-  }
-  async function mfa(challenge, code) {
-    await ensureCsrf();
-    return api('/api/account/sso/mfa', { method: 'POST', body: { challenge: challenge, code: code }, csrf: csrf });
-  }
-  async function logout() {
-    await ensureCsrf();
-    const r = await api('/api/account/sso/logout', { method: 'POST', csrf: csrf });
-    applyUser(null);
-    return r;
-  }
-
-  function finishAuth(j) {
-    if (j && j.user) { applyUser(j.user); return j.user; }
-    return refresh();
-  }
+  async function post(path, body) { await ensureCsrf(); return api(path, { method: 'POST', body: body || {} }); }
 
   WT.account = {
     site: SITE,
+    tvApi: SITE + '/api/tv',
     user: () => user,
-    ready: () => ready,
-    refresh: refresh,
-    login: login,
-    signup: signup,
-    mfa: mfa,
-    logout: logout,
-    finishAuth: finishAuth,
-    musicLoginUrl: () => SITE + '/login?next=' + encodeURIComponent((WT.SITE && WT.SITE.url) || (location.origin + location.pathname + location.hash)),
+    csrf: () => csrf,
+    ensureCsrf,
+    refresh,
+    /** Returns { mfa: true, challenge } when two-step verification is on, else the signed-in account. */
+    async login(login, password) { const j = await post('/api/account/sso/login', { email: login, password }); if (!j.mfa) user = j.user; return j; },
+    async mfa(challenge, code) { const j = await post('/api/account/sso/mfa', { challenge, code }); user = j.user; return j; },
+    async signup(f) { const j = await post('/api/account/sso/signup', f); user = j.user; return j; },
+    async logout() { await post('/api/account/sso/logout'); user = null; csrf = ''; },
+    manageUrl: () => SITE + '/account',
   };
-})(window.WT);
+})(window.WT = window.WT || {});

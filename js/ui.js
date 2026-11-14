@@ -1,6 +1,6 @@
 /* WUNDERLAND TV UI kit: event bus, toasts, menus, modals, cards, hover previews. */
 (function (WT) {
-  const { $, $$, esc, h, icon, fmtTime, fmtCount, ago, verified, uid } = WT.u;
+  const { $, $$, esc, h, icon, fmtTime, fmtCount, ago, verified } = WT.u;
   const bus = {};
   WT.on = (n, f) => (bus[n] = bus[n] || []).push(f);
   WT.off = (n, f) => { bus[n] = (bus[n] || []).filter((x) => x !== f); };
@@ -71,114 +71,50 @@
     if (WT.store.me()) return true;
     signIn(why); return false;
   }
-  function accountRow(a) {
-    const tag = a.wunderland ? 'WUNDERLAND Account' : 'This browser only';
-    return `<button class="menu-like" data-acc="${esc(a.id)}" style="display:flex;align-items:center;gap:14px;width:100%;padding:12px 8px;border-bottom:1px solid var(--line);text-align:left">${hex(a.mono, 'mid', 42)}<span><b style="font-family:var(--display);display:block">${esc(a.name)}</b><small class="muted">${esc(a.handle)} · ${tag}</small></span></button>`;
-  }
-  function showAccError(root, msg) {
-    const err = root.querySelector('.wl-acc-err');
-    if (!err) return;
-    if (!msg) { err.hidden = true; err.textContent = ''; return; }
-    err.hidden = false; err.textContent = msg;
-  }
-  async function handleAuthResponse(m, r) {
-    if (r.j && r.j.mfa) { m.close(); signInMfa(r.j.challenge); return; }
-    if (r.status !== 200 || !r.j || !r.j.ok) { showAccError(m.body, (r.j && r.j.error) || 'Could not sign in.'); return false; }
-    const u = await WT.account.finishAuth(r.j);
-    m.close();
-    WT.toast('Signed in as ' + ((u && (u.displayName || u.username)) || (WT.store.me() && WT.store.me().name) || 'you'));
-    return true;
-  }
-  function signIn(why) {
-    const S = WT.store.S;
-    const musicUrl = (WT.account && WT.account.musicLoginUrl) ? WT.account.musicLoginUrl() : 'https://music.wunderland.gg/login';
-    const m = modal('Sign in', `<p style="margin:0 0 16px;color:var(--ink-3)">${esc(why || 'Sign in with your WUNDERLAND Account. It also works on Wunderland Music.')} The two sites stay separate — only the account is shared.</p>
-      <form id="wl-acc-form" class="wl-acc-form">
-        <label><span class="wl-label">Email or username</span><input class="input" name="email" required autocomplete="username"></label>
-        <label><span class="wl-label">Password</span><input class="input" name="password" type="password" required autocomplete="current-password"></label>
-        <p class="wl-acc-err muted" hidden></p>
-        <button class="btn solid" type="submit" style="width:100%;margin-top:8px">Sign in with WUNDERLAND Account</button>
+  function signIn(why, mode) {
+    const signup = mode === 'signup';
+    const m = modal(signup ? 'Create your WUNDERLAND Account' : 'Sign in with WUNDERLAND Account', `<p style="margin:0 0 16px;color:var(--ink-3)">${esc(why || (signup ? 'One account for WUNDERLAND TV and WUNDERLAND Music. Your TV channel is created automatically.' : 'Use the same account as music.wunderland.gg.'))}</p>
+      <form class="auth-form" novalidate>
+        ${signup ? `<label class="field"><span>Display name</span><input class="input" name="displayName" maxlength="50" autocomplete="nickname" required></label>
+        <label class="field"><span>Username</span><input class="input" name="username" maxlength="30" placeholder="yourname" autocomplete="username" required><small class="muted">Also your channel handle. 3–30 letters, numbers, - or _.</small></label>` : ''}
+        <label class="field"><span>${signup ? 'Email' : 'Email or username'}</span><input class="input" name="login" type="${signup ? 'email' : 'text'}" maxlength="200" autocomplete="${signup ? 'email' : 'username'}" required></label>
+        <label class="field"><span>Password</span><input class="input" name="password" type="password" maxlength="200" autocomplete="${signup ? 'new-password' : 'current-password'}" required>${signup ? '<small class="muted">At least 8 characters.</small>' : ''}</label>
+        <label class="field" data-mfa hidden><span>Two-step verification code</span><input class="input" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="12"></label>
+        <p class="auth-err" role="alert" style="color:var(--ink);font-weight:600;min-height:1.2em;margin:4px 0 10px;font-size:13.5px"></p>
+        <button class="btn solid" type="submit" style="width:100%">${signup ? 'Create account' : 'Sign in'}</button>
       </form>
-      <p class="muted" style="margin:12px 0 0;font-size:12.5px">New here? <button type="button" class="linklike" data-wl-signup>Create a WUNDERLAND Account</button>
-      · or <a href="${esc(musicUrl)}">sign in on Music</a></p>
-      <hr style="margin:16px 0;border:0;border-top:1px solid var(--line)">
-      <p class="muted" style="margin:0 0 8px;font-size:12.5px">Local accounts stay on this browser only and are not your WUNDERLAND Account.</p>
-      <div>${S.accounts.map(accountRow).join('')}</div>
-      <button class="btn line" data-new style="margin-top:16px;width:100%">${icon('plus')} Create a local account</button>`);
-    const form = m.body.querySelector('#wl-acc-form');
-    form.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      if (!WT.account) { showAccError(m.body, 'Account sign-in is unavailable.'); return; }
-      const btn = form.querySelector('button[type=submit]');
+      <button class="btn line" data-switch style="margin-top:12px;width:100%">${signup ? 'I already have a WUNDERLAND Account — sign in' : `${icon('plus')} Create a WUNDERLAND Account`}</button>
+      <p class="muted" style="font-size:12.5px;margin:14px 0 0">Signing in here also signs you in on <a href="https://music.wunderland.gg" target="_blank" rel="noopener">music.wunderland.gg</a>. Your TV channel, videos and Snips stay on WUNDERLAND TV.</p>`);
+    const f = m.q('.auth-form'), errEl = m.q('.auth-err'), btn = f.querySelector('[type=submit]');
+    let challenge = null;
+    if (signup) {
+      const nameI = f.elements.displayName, userI = f.elements.username; let touched = false;
+      userI.addEventListener('input', () => (touched = true));
+      nameI.addEventListener('input', () => { if (!touched) userI.value = nameI.value.toLowerCase().replace(/[^a-z0-9_-]+/g, '').slice(0, 30); });
+    }
+    const done = () => { m.close(); const me = WT.store.me(); WT.toast(signup ? 'Welcome, ' + (me ? me.name : '') + '.' : 'Signed in as ' + (me ? me.name : '')); WT.emit('account'); };
+    f.addEventListener('submit', async (e) => {
+      e.preventDefault(); errEl.textContent = '';
+      const d = Object.fromEntries(new FormData(f).entries());
       btn.disabled = true;
-      showAccError(m.body, '');
       try {
-        const fd = new FormData(form);
-        const r = await WT.account.login({ email: String(fd.get('email') || ''), password: String(fd.get('password') || '') });
-        await handleAuthResponse(m, r);
-      } catch (err) {
-        showAccError(m.body, 'Could not reach WUNDERLAND Account. Check your connection and try again.');
-      } finally { btn.disabled = false; }
+        if (challenge) { await WT.store.finishMfa(challenge, String(d.code || '').trim()); return done(); }
+        if (signup) { await WT.store.signUp({ displayName: d.displayName, username: String(d.username || '').trim().toLowerCase(), email: d.login, password: d.password }); return done(); }
+        const j = await WT.store.signIn(String(d.login || '').trim(), d.password);
+        if (j && j.mfa) { challenge = j.challenge; m.q('[data-mfa]').hidden = false; f.elements.code.focus(); btn.textContent = 'Verify'; btn.disabled = false; errEl.textContent = 'Enter the code from your authenticator app.'; return; }
+        done();
+      } catch (x) { errEl.textContent = x.message; btn.disabled = false; }
     });
-    m.body.addEventListener('click', (e) => {
-      const b = e.target.closest('[data-acc]'); if (b) { WT.store.switchTo(b.dataset.acc); m.close(); WT.toast('Signed in as ' + WT.store.me().name); WT.emit('account'); }
-      if (e.target.closest('[data-new]')) { m.close(); newAccount(); }
-      if (e.target.closest('[data-wl-signup]')) { m.close(); signUp(); }
-    });
+    m.q('[data-switch]').onclick = () => { m.close(); signIn(why, signup ? 'signin' : 'signup'); };
   }
-  function signUp() {
-    const m = modal('Create a WUNDERLAND Account', `<p style="margin:0 0 16px;color:var(--ink-3)">This account also signs you in on music.wunderland.gg. TV watch history and uploads stay on this device.</p>
-      <form id="wl-acc-signup" class="wl-acc-form">
-        <label><span class="wl-label">Email</span><input class="input" name="email" type="email" required autocomplete="email"></label>
-        <label><span class="wl-label">Username</span><input class="input" name="username" required pattern="[a-zA-Z0-9_-]{3,30}" autocomplete="username"></label>
-        <label><span class="wl-label">Display name</span><input class="input" name="displayName" autocomplete="name"></label>
-        <label><span class="wl-label">Password (8+ characters)</span><input class="input" name="password" type="password" required minlength="8" autocomplete="new-password"></label>
-        <p class="wl-acc-err muted" hidden></p>
-        <button class="btn solid" type="submit" style="width:100%;margin-top:8px">Create account</button>
-      </form>
-      <p class="muted" style="margin:12px 0 0;font-size:12.5px"><button type="button" class="linklike" data-back>Back to sign in</button></p>`);
-    m.body.querySelector('#wl-acc-signup').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const form = e.target, btn = form.querySelector('button[type=submit]');
-      btn.disabled = true; showAccError(m.body, '');
-      try {
-        const fd = new FormData(form);
-        const r = await WT.account.signup({ email: String(fd.get('email') || ''), username: String(fd.get('username') || ''), displayName: String(fd.get('displayName') || ''), password: String(fd.get('password') || '') });
-        await handleAuthResponse(m, r);
-      } catch (err) {
-        showAccError(m.body, 'Could not reach WUNDERLAND Account. Check your connection and try again.');
-      } finally { btn.disabled = false; }
-    });
-    m.body.addEventListener('click', (e) => { if (e.target.closest('[data-back]')) { m.close(); signIn(); } });
-  }
-  function signInMfa(challenge) {
-    const m = modal('Two-factor authentication', `<p style="margin:0 0 16px;color:var(--ink-3)">Enter the 6-digit code from your authenticator app, or a recovery code.</p>
-      <form id="wl-acc-mfa" class="wl-acc-form">
-        <label><span class="wl-label">Authentication code</span><input class="input" name="code" required autocomplete="one-time-code" inputmode="numeric" style="text-align:center;letter-spacing:.3em;font-size:20px"></label>
-        <p class="wl-acc-err muted" hidden></p>
-        <button class="btn solid" type="submit" style="width:100%;margin-top:8px">Verify</button>
-      </form>`);
-    m.body.querySelector('#wl-acc-mfa').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const form = e.target, btn = form.querySelector('button[type=submit]');
-      btn.disabled = true; showAccError(m.body, '');
-      try {
-        const r = await WT.account.mfa(challenge, String(new FormData(form).get('code') || ''));
-        await handleAuthResponse(m, r);
-      } catch (err) {
-        showAccError(m.body, 'Could not reach WUNDERLAND Account. Check your connection and try again.');
-      } finally { btn.disabled = false; }
-    });
-  }
-  function newAccount() {
-    prompt('Create account', 'Display name', '', 'Create', (name) => { WT.store.addAccount(name); WT.toast('Welcome, ' + name + '.'); WT.emit('account'); });
-  }
+  function newAccount(why) { signIn(why, 'signup'); }
 
   /* ---------- pieces ---------- */
   const TONES = ['', 'mid', 'dark'];
   function hex(mono, tone, size, extra = '') { return `<span class="hex ${tone || ''}" style="--s:${size || 36}px" ${extra}>${esc(mono || '?')}</span>`; }
-  function chHex(ch, size) { if (!ch) return hex('?', '', size); const tone = TONES[WT.u.hashStr(ch.id) % 3]; return hex(ch.mono, tone, size); }
-  function accHex(acc, size) { if (!acc) return `<span class="hex" style="--s:${size || 32}px">${icon('user')}</span>`; return hex(acc.mono, 'dark', size); }
+  const img = (src, size) => `<span class="hex" style="--s:${size || 36}px"><img src="${esc(src)}" alt="" loading="lazy"></span>`;
+  function chHex(ch, size) { if (!ch) return hex('?', '', size); if (ch.avatar) return img(ch.avatar, size); const tone = TONES[WT.u.hashStr(ch.id || '') % 3]; return hex(ch.mono, tone, size); }
+  function accHex(acc, size) { if (!acc) return `<span class="hex" style="--s:${size || 32}px">${icon('user')}</span>`; if (acc.avatar) return img(acc.avatar, size); return hex(acc.mono, 'dark', size); }
   function durBadge(v) { return v.short ? '<span class="dur">SHORT</span>' : `<span class="dur">${fmtTime(v.duration)}</span>`; }
   function progBar(v) { const p = WT.store.progressOf(v.id); return p > 0.02 ? `<span class="prog"><i style="width:${Math.round(p * 100)}%"></i></span>` : ''; }
   function thumbHTML(v, opts = {}) {
@@ -206,7 +142,7 @@
       ${opts.remove ? `<button class="icon-btn rm-x" data-rmhist="${esc(v.id)}" aria-label="Remove from history">${icon('close')}</button>` : `<button class="icon-btn sm kebab" data-vmenu="${esc(v.id)}">${icon('more')}</button>`}</div>`;
   }
   function scard(v, i = 0) {
-    return `<a class="scard" href="#/shorts/${esc(v.id)}" style="animation-delay:${Math.min(i, 10) * 30}ms"><div class="sthumb"><img loading="lazy" src="${esc(v.thumbV || v.thumb)}" alt=""><span class="views">${fmtCount(v.views)} views</span></div><h3>${esc(v.title)}</h3><p>${esc((WT.store.getChannel(v.ch) || {}).name || '')}</p></a>`;
+    return `<a class="scard" href="#/snips/${esc(v.id)}" style="animation-delay:${Math.min(i, 10) * 30}ms"><div class="sthumb"><img loading="lazy" src="${esc(v.thumbV || v.thumb)}" alt=""><span class="views">${fmtCount(v.views)} views</span></div><h3>${esc(v.title)}</h3><p>${esc((WT.store.getChannel(v.ch) || {}).name || '')}</p></a>`;
   }
   function plcard(p) {
     const first = p.items.map((id) => WT.store.getVideo(id)).find(Boolean);
@@ -238,7 +174,7 @@
     if (bell) {
       e.preventDefault(); const id = bell.dataset.bell; const cur = WT.store.U().bells[id] || 'personalized';
       menu(bell, ['all', 'personalized', 'none'].map((k) => `<button data-act="${k}">${icon(k === 'all' ? 'bellall' : k === 'none' ? 'belloff' : 'bell')}<span>${k === 'all' ? 'All' : k === 'none' ? 'None' : 'Personalized'}</span>${cur === k ? `<span class="tick">${icon('check')}</span>` : ''}</button>`).join('') + `<hr><button data-act="unsub">${icon('close')}<span>Unsubscribe</span></button>`, {
-        onAct: (a) => { if (a === 'unsub') { WT.store.toggleSub(id); WT.emit('subs', id); WT.toast('Subscription removed'); return; } WT.store.U().bells[id] = a; WT.store.save(); WT.emit('subs', id); WT.toast(a === 'all' ? "You'll get all notifications" : a === 'none' ? "You won't get notifications" : 'Personalized notifications'); } });
+        onAct: (a) => { if (a === 'unsub') { WT.store.toggleSub(id); WT.emit('subs', id); WT.toast('Subscription removed'); return; } WT.store.setBell(id, a); WT.emit('subs', id); WT.toast(a === 'all' ? "You'll get all notifications" : a === 'none' ? "You won't get notifications" : 'Personalized notifications'); } });
       return;
     }
     const vm = t.closest('[data-vmenu]');
@@ -258,20 +194,27 @@
       <button data-act="pl">${icon('save')}<span>Save to playlist</span></button>
       <button data-act="share">${icon('share')}<span>Share</span></button><hr>
       <button data-act="hide">${icon('hide')}<span>Not interested</span></button>
-      <button data-act="ch">${icon('user')}<span>Go to channel</span></button>`, {
+      <button data-act="ch">${icon('user')}<span>Go to channel</span></button>${WT.store.isAdmin() || (WT.store.me() && v.owner === WT.store.me().id) ? `<hr><button data-act="del">${icon('trash')}<span>${WT.store.me().id === v.owner ? 'Delete video' : 'Delete video (admin)'}</span></button>` : ''}`, {
       onAct: (a) => {
         if (a === 'wl') toggleWL(vid);
         if (a === 'pl') saveModal(vid);
         if (a === 'share') shareModal(v);
         if (a === 'ch') WT.go('#/channel/' + v.ch);
-        if (a === 'hide') { if (!requireAuth('Sign in to tune your recommendations.')) return; u.hidden.push(vid); WT.store.save(); const c = anchor.closest('.card,.rcard,.hcard'); if (c) c.style.display = 'none'; WT.toast('Video removed from your feed', { label: 'Undo', fn: () => { u.hidden = u.hidden.filter((x) => x !== vid); WT.store.save(); if (c) c.style.display = ''; } }); }
+        if (a === 'hide') { if (!requireAuth('Sign in to tune your recommendations.')) return; WT.store.setHidden(vid, true); const c = anchor.closest('.card,.rcard,.hcard'); if (c) c.style.display = 'none'; WT.toast('Video removed from your feed', { label: 'Undo', fn: () => { WT.store.setHidden(vid, false); if (c) c.style.display = ''; } }); }
+        if (a === 'del') confirmDelete(v);
       } });
+  }
+  function confirmDelete(v, after) {
+    confirmBox('Delete video', `Permanently delete <b>${esc(v.title)}</b>? The video file, thumbnail, comments and likes are removed for everyone. This can’t be undone.`, 'Delete forever', async () => {
+      try { await WT.store.deleteVideo(v.id); WT.toast('Video deleted'); if (after) after(); else if (/^#\/(watch|shorts)\//.test(location.hash)) WT.go('#/'); else WT.route(); } catch (e) { WT.toast(e.message); }
+    });
   }
   function toggleWL(vid) {
     if (!requireAuth('Sign in to save videos to Watch later.')) return;
-    const u = WT.store.U(); const i = u.watchLater.indexOf(vid);
-    if (i >= 0) { u.watchLater.splice(i, 1); WT.toast('Removed from Watch later'); } else { u.watchLater.push(vid); WT.toast('Saved to Watch later', { label: 'Undo', fn: () => { u.watchLater = u.watchLater.filter((x) => x !== vid); WT.store.save(); } }); }
-    WT.store.save(); WT.emit('lists');
+    const u = WT.store.U(); const on = !u.watchLater.includes(vid);
+    WT.store.setWL(vid, on);
+    if (!on) WT.toast('Removed from Watch later'); else WT.toast('Saved to Watch later', { label: 'Undo', fn: () => { WT.store.setWL(vid, false); WT.emit('lists'); } });
+    WT.emit('lists');
   }
   function saveModal(vid) {
     if (!requireAuth('Sign in to save videos to playlists.')) return;
@@ -282,22 +225,21 @@
     const m = modal('Save video to…', render());
     m.body.addEventListener('change', (e) => {
       const c = e.target.closest('[data-pl]'); if (!c) return; const id = c.dataset.pl;
-      const arr = id === 'WL' ? u.watchLater : u.playlists.find((p) => p.id === id).items;
-      if (c.checked) { if (!arr.includes(vid)) arr.push(vid); } else { const i = arr.indexOf(vid); if (i >= 0) arr.splice(i, 1); }
-      const p = u.playlists.find((x) => x.id === id); if (p) p.updated = Date.now();
-      WT.store.save(); WT.toast((c.checked ? 'Added to ' : 'Removed from ') + (id === 'WL' ? 'Watch later' : p.name)); WT.emit('lists');
+      const p = u.playlists.find((x) => x.id === id);
+      if (id === 'WL') WT.store.setWL(vid, c.checked); else WT.store.setPlaylistItem(id, vid, c.checked);
+      WT.toast((c.checked ? 'Added to ' : 'Removed from ') + (id === 'WL' ? 'Watch later' : p.name)); WT.emit('lists');
     });
     m.body.addEventListener('click', (e) => {
       if (!e.target.closest('[data-newpl]')) return;
       const box = m.q('.newpl');
       box.innerHTML = `<label class="field"><span>Name</span><input class="input" maxlength="150" placeholder="Enter playlist title…"></label><label class="field"><span>Visibility</span><select class="select"><option value="private">Private</option><option value="unlisted">Unlisted</option><option value="public">Public</option></select></label><div style="display:flex;justify-content:flex-end"><button class="btn solid" data-create>Create</button></div>`;
       box.querySelector('input').focus();
-      const create = () => { const name = box.querySelector('input').value.trim(); if (!name) return; const p = { id: uid('pl'), name, desc: '', vis: box.querySelector('select').value, items: [vid], created: Date.now(), updated: Date.now() }; u.playlists.unshift(p); WT.store.save(); m.close(); WT.toast('Saved to ' + name); WT.emit('lists'); };
+      const create = async () => { const name = box.querySelector('input').value.trim(); if (!name) return; try { await WT.store.createPlaylist({ name, vis: box.querySelector('select').value, items: [vid] }); m.close(); WT.toast('Saved to ' + name); } catch (x) { WT.toast(x.message); } };
       box.querySelector('[data-create]').onclick = create; box.querySelector('input').onkeydown = (ev) => { if (ev.key === 'Enter') create(); };
     });
   }
   function shareModal(v, t) {
-    const url = (tt) => WT.shareURL((v.short ? '#/shorts/' : '#/watch/') + v.id + (tt ? '?t=' + Math.floor(tt) : ''));
+    const url = (tt) => WT.shareURL((v.short ? '#/snips/' : '#/watch/') + v.id + (tt ? '?t=' + Math.floor(tt) : ''));
     const cur = t != null ? t : WT.player.current && WT.player.current.id === v.id ? WT.player.video.currentTime : 0;
     const m = modal('Share', `<div class="share-targets">
         <button data-x="embed"><span class="hex dark" style="--s:56px">${icon('code')}</span>Embed</button>
@@ -313,7 +255,7 @@
     m.q('[data-x=start]').onchange = (e) => { inp.value = url(e.target.checked ? cur : 0); };
   }
   function shortcuts() {
-    const rows = [['Play / pause', 'k'], ['Play / pause', 'Space'], ['Rewind 10 s', 'j'], ['Forward 10 s', 'l'], ['Rewind / forward 5 s', '← / →'], ['Volume up / down', '↑ / ↓'], ['Mute', 'm'], ['Full screen', 'f'], ['Theater mode', 't'], ['Miniplayer', 'i'], ['Subtitles/CC', 'c'], ['Seek to 0–90%', '0–9'], ['Speed up / down', 'Shift + > / <'], ['Next / previous video', 'Shift + N / P'], ['Frame step (paused)', ', / .'], ['Focus search', '/'], ['Shorts: next / previous', '↓ / ↑'], ['Shortcuts', '?']];
+    const rows = [['Play / pause', 'k'], ['Play / pause', 'Space'], ['Rewind 10 s', 'j'], ['Forward 10 s', 'l'], ['Rewind / forward 5 s', '← / →'], ['Volume up / down', '↑ / ↓'], ['Mute', 'm'], ['Full screen', 'f'], ['Theater mode', 't'], ['Miniplayer', 'i'], ['Subtitles/CC', 'c'], ['Seek to 0–90%', '0–9'], ['Speed up / down', 'Shift + > / <'], ['Next / previous video', 'Shift + N / P'], ['Frame step (paused)', ', / .'], ['Focus search', '/'], ['Snips: next / previous', '↓ / ↑'], ['Shortcuts', '?']];
     modal('Keyboard shortcuts', `<div class="kbd-grid">${rows.map((r) => `<div><span>${r[0]}</span><span>${r[1].split(' ').map((k) => (k.length <= 6 && k !== '/' && k !== '+' ? `<kbd>${esc(k)}</kbd>` : esc(k))).join(' ')}</span></div>`).join('')}</div>`, { wide: true });
   }
 
@@ -343,5 +285,5 @@
     return `<div class="empty ${o.compact ? 'compact' : ''}">${o.icon ? `<span class="hex empty-mark">${icon(o.icon)}</span>` : ''}${o.eyebrow ? `<div class="eyebrow empty-eyebrow">${esc(o.eyebrow)}</div>` : ''}<div class="display">${esc(o.title)}${o.em ? ` <em>${esc(o.em)}</em>` : ''}</div>${o.text ? `<p>${o.text}</p>` : ''}${o.actions ? `<div class="empty-actions">${o.actions}</div>` : ''}</div>`;
   }
   const uploadBtn = (label = 'Upload a video') => `<button class="btn solid lg" data-upload>${icon('upload')} ${esc(label)}</button>`;
-  WT.ui = { empty, uploadBtn, menu, closeMenu, modal, confirmBox, prompt, requireAuth, signIn, newAccount, hex, chHex, accHex, card, rcard, hcard, scard, plcard, thumbHTML, metaLine, chLink, subBtn, videoMenu, toggleWL, saveModal, shareModal, shortcuts, stopPreview };
+  WT.ui = { empty, uploadBtn, menu, closeMenu, modal, confirmBox, prompt, requireAuth, signIn, newAccount, hex, chHex, accHex, card, rcard, hcard, scard, plcard, thumbHTML, metaLine, chLink, subBtn, videoMenu, confirmDelete, toggleWL, saveModal, shareModal, shortcuts, stopPreview };
 })(window.WT);

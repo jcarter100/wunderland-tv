@@ -81,13 +81,13 @@
     video.addEventListener('progress', updateBuf);
     video.addEventListener('loadedmetadata', () => { renderGaps(); if (pendingStart) { video.currentTime = Math.min(pendingStart, video.duration - 1); pendingStart = 0; } updateTime(); if (cur && !cur.seed && !cur.duration) cur.duration = video.duration; });
     video.addEventListener('waiting', () => root.classList.add('loading'));
-    video.addEventListener('playing', () => { root.classList.remove('loading'); if (cur && !viewCounted) { viewCounted = true; WT.store.bump(cur.id, 'views', 1); WT.store.addHistory(cur.id, video.currentTime, video.duration); WT.emit('viewcount', cur.id); } });
+    video.addEventListener('playing', () => { root.classList.remove('loading'); if (cur && !viewCounted) { viewCounted = true; WT.store.view(cur.id); WT.store.addHistory(cur.id, video.currentTime, video.duration); } });
     video.addEventListener('canplay', () => root.classList.remove('loading'));
     video.addEventListener('play', () => { updatePP(); showUI(); hideEnd(); });
     video.addEventListener('pause', () => { updatePP(); if (cur) WT.store.setPos(cur.id, video.currentTime, video.duration); });
     video.addEventListener('volumechange', updateVol);
     video.addEventListener('ended', onEnded);
-    video.addEventListener('error', () => { if (!cur) return; root.classList.remove('loading'); osd(cur.missing ? 'File not found on this device' : 'Playback error — source unavailable'); });
+    video.addEventListener('error', () => { if (!cur) return; root.classList.remove('loading'); osd('Playback error — source unavailable'); });
 
     function togglePlay() { if (!cur) return; if (video.paused) { video.play().catch(() => {}); flash('play'); } else { video.pause(); flash('pause'); } }
     function seekBy(s) { if (!cur) return; video.currentTime = clamp(video.currentTime + s, 0, video.duration || 0); osd((s > 0 ? '+' : '') + s + ' seconds'); showUI(); }

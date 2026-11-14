@@ -741,9 +741,14 @@ kbd { font-family: var(--display); font-size: 11px; border: 1px solid var(--line
 .home-channels { border: 0; padding-top: 0; }
 .home-channels .subs-strip { justify-content: center; }
 
-/* WUNDERLAND Account sign-in */
-.wl-acc-form { display: grid; gap: 10px; }
-.wl-acc-form label { display: grid; gap: 6px; }
-.wl-acc-form .wl-label { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-3); font-family: var(--display); }
-.wl-acc-err { color: #9a2f2f; font-size: 13px; margin: 0; }
-.linklike { background: none; border: 0; padding: 0; color: inherit; text-decoration: underline; cursor: pointer; font: inherit; letter-spacing: 0; text-transform: none; }
+/* ---------- Snips: feed tabs, sound line, hashtags ---------- */
+.snip-tabs { position: fixed; top: calc(var(--top-h) + 10px); left: 50%; transform: translateX(-50%); z-index: 20; display: flex; gap: 4px; padding: 4px; border-radius: 999px; background: rgba(17,17,17,.55); backdrop-filter: blur(8px); }
+.snip-tabs a { padding: 6px 14px; border-radius: 999px; color: rgba(255,255,255,.75); font-family: var(--display); font-size: 13px; font-weight: 600; text-decoration: none; }
+.snip-tabs a.on { background: #fafaf8; color: #111; }
+.snip-tabs.static { position: static; transform: none; width: max-content; margin: 0 auto 18px; background: var(--ink); }
+.short-info .snip-desc { margin: 6px 0 0; font-size: 13px; line-height: 1.4; opacity: .9; }
+.short-info a.tag, .snip-desc a.tag { color: #fff; font-weight: 700; text-decoration: none; }
+.short-info .snd { display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 12.5px; color: #fff; text-decoration: none; max-width: 100%; }
+.short-info .snd svg { width: 14px; height: 14px; flex: none; }
+.short-info .snd span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+a.tag { font-weight: 600; }
