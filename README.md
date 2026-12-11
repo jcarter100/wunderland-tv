@@ -13,6 +13,10 @@ Videos, Snips and channels at **https://tv.wunderland.gg**, built in the visual 
 
 Older data from the previous browser-only build (localStorage / IndexedDB) is not migrated to the server.
 
+## Version
+
+**3.0.0.** See `CHANGELOG.md` and `#/changelog`. Checks: `npm test` and `npm run lint`.
+
 ## Run locally
 
 Run the backend at `http://localhost:3000` with `ACCOUNT_ORIGINS=http://localhost:8080 COOKIE_SECURE=false`. Then serve this folder:
@@ -21,7 +25,9 @@ Run the backend at `http://localhost:3000` with `ACCOUNT_ORIGINS=http://localhos
 python3 -m http.server 8080      # → http://localhost:8080 (talks to localhost:3000)
 ```
 
-To point a build at another backend, run `localStorage.WL_ACCOUNT_URL = 'https://…'` in the browser console.
+To exercise 3.0.0 without that server, open `http://localhost:8080/?demo=1`. The demo is a local catalog (public sample films) and does not replace production. On localhost, a failed bootstrap falls back to the same catalog. Details, flags and the unapplied SQL are in `docs/v3.md`. A Capacitor wrapper is documented in `docs/capacitor.md`.
+
+To point a build at another backend, run `localStorage.WL_ACCOUNT_URL = 'https://…'` in the browser console. `localStorage.WL_MUSIC_URL` overrides WUNDERLAND MUSIC links.
 
 ## Hosting
 
@@ -67,18 +73,18 @@ To point a build at another backend, run `localStorage.WL_ACCOUNT_URL = 'https:/
 
 ## Not included, or only partly done
 
-- Video data is still local to this browser: comments, likes, view counts and uploads are not on a shared TV server, and “other users” are simulated. Sign-in uses the WUNDERLAND Account service on music.wunderland.gg; the two sites do not share video or music libraries.
-- No live streaming, Premieres, Stories, community posts, memberships, monetization, ads, or real push/email notifications.
-- No adaptive or quality selection and no downloads. Uploads play at their original quality.
+- TV and Music do not share a media library. They share the WUNDERLAND Account, and 3.0.0 adds deep links between them.
+- Live is a co-hosted stage, not an ingest server. Premieres and paid videos are a Sparks preview with no card charge. Stories, memberships, ads and push notifications are not in this site.
+- No adaptive quality selection. Downloads save a file only when the host allows a cross-origin read. Uploads still play at their original quality.
 - No subtitle upload. The subtitles button says "Subtitles unavailable".
-- Uploads are per browser. Other visitors, and your other devices, won't see them.
-- "Share" copies a `https://tv.wunderland.gg/#/…` link. It doesn't post anywhere. Links only resolve once the site is deployed there, and any data they point at (uploads, playlists, comments) exists only in the browser that created it.
+- Collab invites, watch time and premiere prices are stored in this browser until the additive TV migration in `docs/migrations/0004_tv_v3.sql` is applied on the server.
+- "Share" copies a `https://tv.wunderland.gg/#/…` link. It doesn't post anywhere.
 
 ## Credits
 
 Channel names, people and subscriber counts are fictional. The design evokes the Wunderland Corporation style but doesn't reuse its logo or artwork. The WUNDERLAND TV hexagon mark is original.
 
-Fonts are self-hosted: Sora, DM Sans and Inter, all under the SIL Open Font License.
+Fonts are self-hosted under the SIL Open Font License: Sora, DM Sans, Inter, plus Doto, Space Grotesk and Space Mono for the 3.0.0 type.
 
 ## Snips
 
@@ -98,5 +104,8 @@ Fonts are self-hosted: Sora, DM Sans and Inter, all under the SIL Open Font Lice
 ## Not built yet
 
 - Duets (side-by-side compositing).
-- Live streaming, monetization, captions upload, and transcoding to multiple qualities: files play as uploaded.
+- Real live ingest. 3.0.0 has a co-hosted stage (a video, tips, co-hosts), not a stream server.
+- Card charging inside TV. Sparks tips and paid videos are a preview unless the TV API reports `paymentsLive`. Real Sparks stay on WUNDERLAND MUSIC.
+- Captions upload, and transcoding to multiple qualities: files play as uploaded.
 - Large uploads: these need more storage or a video service such as Mux.
+- Server-side collab, watch-time and premiere columns. The additive SQL is `docs/migrations/0004_tv_v3.sql` for the Music repo to append. This site keeps those records in the browser until then.

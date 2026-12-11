@@ -3,7 +3,7 @@
    roll back with a toast if the server refuses. Device preferences (theme, volume, autoplay…) stay in localStorage. */
 (function (WT) {
   const SETTINGS_KEY = 'wunderlandtv.settings';
-  const DEFAULTS = { theme: 'pearl', autoplay: true, captions: false, speed: 1, volume: 0.8, muted: false, sidebarMini: false, reduceMotion: false, hoverPreview: true, grayscale: true, ticker: true, theater: false, shortsMuted: false };
+  const DEFAULTS = { theme: 'device', autoplay: true, captions: false, speed: 1, volume: 0.8, muted: false, sidebarMini: false, reduceMotion: false, hoverPreview: true, grayscale: true, ticker: true, theater: false, shortsMuted: false };
   function loadSettings() {
     let s = null;
     try { s = JSON.parse(localStorage.getItem(SETTINGS_KEY)); } catch (e) { /* ignore */ }
@@ -32,6 +32,7 @@
   /** TV API lives on the shared WUNDERLAND backend (/api/tv/*); paths are written as '/api/…' and rebased here. */
   const apiUrl = (url) => (url.indexOf('/api/') === 0 ? WT.account.tvApi + url.slice(4) : url);
   async function api(method, url, data) {
+    if (WT.demo && WT.demo.active) return WT.demo.api(method, url, data);
     const opts = { method, credentials: 'include', headers: {} };
     if (method !== 'GET') { await WT.account.ensureCsrf(); opts.headers['X-CSRF-Token'] = WT.account.csrf(); }
     if (data !== undefined) { opts.headers['Content-Type'] = 'application/json'; opts.body = JSON.stringify(data); }
@@ -59,7 +60,16 @@
     C.mine = b.mine; C.notifications = b.notifications || [];
   }
   const signature = (b) => JSON.stringify([b.me && b.me.id, b.me && b.me.name, b.videos.map((v) => [v.id, v.views, v.likes, v.comments, v.title, v.thumb, v.visibility]), b.channels.map((c) => [c.id, c.subs, c.name, c.avatar, c.bannerImg]), (b.notifications || []).map((n) => n.id + n.unread), (b.playlists || []).map((p) => p.id + p.items.length)]);
-  async function init() { const b = await api('GET', '/api/bootstrap'); C.sig = signature(b); ingest(b); }
+  async function init() {
+    if (WT.demo && WT.demo.shouldStart()) WT.demo.start('flag');
+    try {
+      const b = await api('GET', '/api/bootstrap'); C.sig = signature(b); ingest(b);
+    } catch (e) {
+      if (WT.demo && WT.demo.active) throw e;
+      if (WT.demo && WT.demo.canFallback()) { WT.demo.start('offline'); const b = await api('GET', '/api/bootstrap'); C.sig = signature(b); ingest(b); return; }
+      throw e;
+    }
+  }
   /** Re-fetch everything; resolves true if anything visible changed. */
   async function refresh() {
     const b = await api('GET', '/api/bootstrap'); const sig = signature(b);

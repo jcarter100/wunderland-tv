@@ -5,7 +5,7 @@
 
   WT.createPlayer = function () {
     const st = () => WT.store.S.settings;
-    const root = h(`<div class="wp paused" tabindex="0" aria-label="Video player">
+    const root = h(`<div class="wp paused" tabindex="0" aria-label="Video player" data-testid="player">
       <video playsinline preload="metadata"></video>
       <div class="wp-top"></div>
       <div class="wp-caption hidden"><span></span></div>
@@ -29,6 +29,7 @@
           <button class="wp-auto hide-mini" data-tip="Autoplay"><span class="sw"></span></button>
           <button class="wp-btn wp-cc" data-tip="Subtitles/CC (c)">${icon('cc')}</button>
           <button class="wp-btn wp-set hide-mini" data-tip="Settings">${icon('gear')}</button>
+          <button class="wp-btn wp-pip" data-tip="Picture in picture">${icon('pip')}</button>
           <button class="wp-btn wp-minib" data-tip="Miniplayer (i)">${icon('mini')}</button>
           <button class="wp-btn wp-th hide-mini" data-tip="Theater mode (t)">${icon('theater')}</button>
           <button class="wp-btn wp-fs rt" data-tip="Full screen (f)">${icon('fs')}</button>
@@ -69,7 +70,7 @@
         const cue = cues.find((x) => t >= x[0] && t <= x[1]); const box = q('.wp-caption');
         box.classList.toggle('hidden', !cue); if (cue) box.firstElementChild.textContent = cue[2];
       } else q('.wp-caption').classList.add('hidden');
-      if (cur && Math.abs(t - lastSave) > 4) { lastSave = t; WT.store.setPos(cur.id, t, d); }
+      if (cur && Math.abs(t - lastSave) > 4) { const dt = t - lastSave; lastSave = t; WT.store.setPos(cur.id, t, d); if (WT.v3 && dt > 0 && dt < 30) WT.v3.addWatch(cur.id, dt); }
       WT.emit('timeupdate', t);
     }
     function updateBuf() { const d = video.duration; if (!d || !video.buffered.length) return; let end = 0; for (let i = 0; i < video.buffered.length; i++) if (video.buffered.start(i) <= video.currentTime + 1) end = Math.max(end, video.buffered.end(i)); q('.wp-buf').style.width = (end / d) * 100 + '%'; }
@@ -83,8 +84,8 @@
     video.addEventListener('waiting', () => root.classList.add('loading'));
     video.addEventListener('playing', () => { root.classList.remove('loading'); if (cur && !viewCounted) { viewCounted = true; WT.store.view(cur.id); WT.store.addHistory(cur.id, video.currentTime, video.duration); } });
     video.addEventListener('canplay', () => root.classList.remove('loading'));
-    video.addEventListener('play', () => { updatePP(); showUI(); hideEnd(); });
-    video.addEventListener('pause', () => { updatePP(); if (cur) WT.store.setPos(cur.id, video.currentTime, video.duration); });
+    video.addEventListener('play', () => { updatePP(); showUI(); hideEnd(); if (WT.v3 && cur) WT.v3.bindMedia(video, { title: cur.title, artist: (WT.store.getChannel(cur.ch) || {}).name || '' }); });
+    video.addEventListener('pause', () => { updatePP(); if (cur) WT.store.setPos(cur.id, video.currentTime, video.duration); if (WT.v3 && cur) WT.v3.bindMedia(video, { title: cur.title, artist: (WT.store.getChannel(cur.ch) || {}).name || '' }); });
     video.addEventListener('volumechange', updateVol);
     video.addEventListener('ended', onEnded);
     video.addEventListener('error', () => { if (!cur) return; root.classList.remove('loading'); osd('Playback error — source unavailable'); });
@@ -129,6 +130,13 @@
     q('.wp-fs').onclick = toggleFS;
     q('.wp-th').onclick = () => P.onTheater && P.onTheater();
     q('.wp-minib').onclick = () => { if (P.isMini) WT.go('#/watch/' + cur.id); else P.goMini(); };
+    q('.wp-pip').onclick = async () => {
+      try {
+        if (document.pictureInPictureElement) await document.exitPictureInPicture();
+        else if (video.requestPictureInPicture) await video.requestPictureInPicture();
+        else osd('Picture in picture is not available in this browser');
+      } catch (e) { osd('Picture in picture is not available'); }
+    };
     q('.wp-auto').onclick = () => { st().autoplay = !st().autoplay; WT.store.save(); applySettings(); osd('Autoplay ' + (st().autoplay ? 'on' : 'off')); WT.emit('autoplay'); };
     q('.wp-set').onclick = (e) => { e.stopPropagation(); const m = q('.wp-menu'); if (m.classList.contains('hidden')) menuMain(); else m.classList.add('hidden'); };
     video.addEventListener('click', () => { if (P.isMini) { togglePlay(); return; } clearTimeout(clickT); clickT = setTimeout(togglePlay, 180); q('.wp-menu').classList.add('hidden'); });
@@ -192,7 +200,8 @@
       pendingStart = opts.t != null ? opts.t : res || v.start || 0;
       root.classList.add('loading');
       video.poster = v.thumb || '';
-      video.src = v.url || '';
+      video.src = (WT.v3 && WT.v3.offlineSrc(v.id)) || v.url || '';
+      if (WT.v3) WT.v3.bindMedia(video, { title: v.title, artist: (WT.store.getChannel(v.ch) || {}).name || '' });
       applySettings(); updateVol(); updateCC(); updatePP(); renderGaps();
       if (opts.autoplay !== false) video.play().catch(() => { root.classList.remove('loading'); updatePP(); });
       updateMiniInfo();
