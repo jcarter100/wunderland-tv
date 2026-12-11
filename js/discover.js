@@ -78,16 +78,44 @@
     });
   }
 
-  function membershipGate(video, memberships) {
+  function memberActive(member, now) {
+    if (!member) return false;
+    if (typeof member === 'string') return true;
+    if (!member.tier) return false;
+    return member.until == null || member.until > (now || Date.now());
+  }
+
+  function membershipGate(video, memberships, now) {
     if (!video || video.access !== 'members') return null;
-    return (memberships || {})[video.ch] ? null : 'members';
+    return memberActive((memberships || {})[video.ch], now) ? null : 'members';
   }
 
   function joinClub({ balance, price, already }) {
     price = Math.round(Number(price) || 0);
     if (already) return { ok: true, balance, amount: 0 };
+    if (price < 10) return { ok: false, error: 'Minimum club price is 10 Sparks.' };
     if ((balance || 0) < price) return { ok: false, error: 'Not enough Sparks for this club.' };
     return { ok: true, balance: balance - price, amount: price };
+  }
+
+  function normalizeWrapped(body) {
+    if (!body || body.ok === false) return null;
+    return {
+      year: body.year,
+      minutes: body.minutes || 0,
+      titles: body.titles || 0,
+      topChannel: body.topChannel || '',
+      topVideo: body.topVideo || '',
+      creatorViews: body.creatorViews || 0,
+      creatorTitles: body.creatorTitles || 0,
+      monthly: body.monthly || null,
+      source: 'music',
+    };
+  }
+
+  function normalizeSearch(body) {
+    if (!body || body.ok === false) return { tracks: [], videos: [] };
+    return { tracks: body.tracks || [], videos: body.videos || [] };
   }
 
   function rsvp(events, id, on) {
@@ -108,7 +136,7 @@
 
   function isScheduled(publishAt, now) { return !!(publishAt && publishAt > now); }
 
-  return { GENRES, MOODS, TIERS, moodOf, buildWrapped, buildStation, filterCatalog, membershipGate, joinClub, rsvp, dueReminders, makeClip, isScheduled };
+  return { GENRES, MOODS, TIERS, moodOf, buildWrapped, buildStation, filterCatalog, membershipGate, memberActive, joinClub, rsvp, dueReminders, makeClip, isScheduled, normalizeWrapped, normalizeSearch };
 });
 
 function wire(WT, D) {
@@ -130,25 +158,54 @@ function wire(WT, D) {
   }
 
   WT.discover = {
-    gate(v) { return D.membershipGate(v, load().memberships); },
+    gate(v) { return D.membershipGate(v, load().memberships, Date.now()); },
     isScheduled(v) { const at = load().schedule[v.id]; return D.isScheduled(at, Date.now()); },
+    attachSearch(main, q) {
+      if (!WT.bridge || !WT.bridge.connected()) return;
+      WT.bridge.search({ q: q.get('q') || '', genre: q.get('genre') || '', mood: q.get('mood') || '' }).then((body) => {
+        const parsed = D.normalizeSearch(body);
+        if (!parsed.tracks.length) return;
+        const page = main.querySelector('.page');
+        if (!page || page.querySelector('[data-testid="music-search"]')) return;
+        const origin = WT.logic.musicOrigin('', location.hostname);
+        const items = parsed.tracks.map((t) => {
+          const href = t.href || t.url || WT.logic.musicListenUrl(origin, { q: t.title || t.name || '', isrc: t.isrc || '' });
+          const label = t.title || t.name || 'Track';
+          const who = t.artist || t.displayName || '';
+          return `<li><a href="${esc(href)}" target="_blank" rel="noopener">${esc(label)}</a>${who ? ' · ' + esc(who) : ''}</li>`;
+        }).join('');
+        page.insertAdjacentHTML('beforeend', `<section data-testid="music-search"><h2>On WUNDERLAND MUSIC</h2><ul>${items}</ul></section>`);
+      }).catch(() => {});
+    },
     stationFor(v) {
       const tracks = [{ title: (v.musicQuery || v.title), artist: 'WUNDERLAND MUSIC', href: WT.logic.musicListenUrl(WT.logic.musicOrigin('', location.hostname), { q: v.musicQuery || v.title }) }];
       return D.buildStation(v, WT.store.allVideos({ feed: true }), tracks);
     },
   };
 
-  WT.views.wrapped = function (main) {
-    const year = new Date().getUTCFullYear();
-    const card = D.buildWrapped({ history: (WT.store.U() || {}).history || [], videos: WT.store.allVideos({ feed: true }), mineVideos: WT.store.myVideos(), year });
+  function paintWrapped(main, card) {
     const ch = card.topChannel && WT.store.getChannel(card.topChannel);
-    main.innerHTML = `<div class="page" data-testid="wrapped"><div class="eyebrow">Wrapped ${year}</div><div class="wrap-card"><h1>${esc(String(card.minutes))} <em>minutes.</em></h1><p>${card.titles} titles · top channel ${esc(ch ? ch.name : '—')}</p><p>Top video ${esc(card.topVideo || '—')}</p><p class="muted">Creator views on your channel: ${fmtCount(card.creatorViews)} across ${card.creatorTitles} titles.</p><button class="btn solid" data-share>Copy share link</button></div><p class="muted">A picture of this browser’s watch history. MUSIC Wrapped stays on music.wunderland.gg if that site is up.</p>${WT.footer()}</div>`;
+    const name = ch ? ch.name : (card.topChannel || '—');
+    main.innerHTML = `<div class="page" data-testid="wrapped"><div class="eyebrow">Wrapped ${esc(String(card.year))}</div><div class="wrap-card"><h1>${esc(String(card.minutes))} <em>minutes.</em></h1><p>${card.titles} titles · top channel ${esc(name)}</p><p>Top video ${esc(card.topVideo || '—')}</p><p class="muted">Creator views on your channel: ${fmtCount(card.creatorViews)} across ${card.creatorTitles} titles.</p><button class="btn solid" data-share>Copy share link</button></div><p class="muted">${card.source === 'music' ? 'From your WUNDERLAND Account, so it follows you across devices.' : 'This browser’s watch history. It switches to your account when MUSIC answers /api/tv/bridge/wrapped.'}</p>${WT.footer()}</div>`;
     main.querySelector('[data-share]').onclick = () => {
       const url = WT.shareURL('#/wrapped');
       if (navigator.clipboard) navigator.clipboard.writeText(url).catch(() => {});
       WT.toast('Wrapped link copied');
     };
     document.title = 'Wrapped — WUNDERLAND TV';
+  }
+  WT.views.wrapped = function (main) {
+    const year = new Date().getUTCFullYear();
+    const local = D.buildWrapped({ history: (WT.store.U() || {}).history || [], videos: WT.store.allVideos({ feed: true }), mineVideos: WT.store.myVideos(), year });
+    paintWrapped(main, local);
+    if (WT.bridge && WT.bridge.connected()) {
+      const at = location.hash;
+      WT.bridge.wrapped().then((body) => {
+        if (location.hash !== at) return;
+        const remote = D.normalizeWrapped(body);
+        if (remote) paintWrapped(main, remote);
+      }).catch(() => {});
+    }
   };
 
   WT.views.radio = function (main, parts) {
@@ -167,22 +224,25 @@ function wire(WT, D) {
     const ch = WT.store.getChannel(id);
     if (!ch) { main.innerHTML = `<div class="page"><div class="empty"><div class="display">No <em>club.</em></div></div></div>`; return; }
     const member = load().memberships[id];
-    main.innerHTML = `<div class="page" data-testid="club"><div class="eyebrow">Fan club</div><h1>${esc(ch.name)}</h1><p>${member ? 'You are in ' + esc(member) + '.' : 'Members-only videos stay locked until you join. Sparks move only if the MUSIC wallet answers; otherwise this browser previews the join.'}</p>
-      <div class="stats">${D.TIERS.map((t) => `<div><b>${t.sparks}</b><span>${esc(t.name)}</span><button class="btn sm" data-tier="${esc(t.id)}" data-price="${t.sparks}">${member === t.id ? 'Joined' : 'Join'}</button></div>`).join('')}</div>${WT.footer()}</div>`;
+    const tierName = member && (member.tier || member);
+    main.innerHTML = `<div class="page" data-testid="club"><div class="eyebrow">Fan club</div><h1>${esc(ch.name)}</h1><p>${tierName ? 'You are in ' + esc(tierName) + (member.until ? ' until ' + new Date(member.until).toLocaleDateString() : '') + '.' : 'Members-only videos stay locked until you join. A club is at least 10 Sparks. The MUSIC wallet is charged when it answers; otherwise this browser previews the join.'}</p>
+      <div class="stats">${D.TIERS.map((t) => `<div><b>${t.sparks}</b><span>${esc(t.name)}</span><button class="btn sm" data-tier="${esc(t.id)}" data-price="${t.sparks}">${tierName === t.id ? 'Joined' : 'Join'}</button></div>`).join('')}</div>${WT.footer()}</div>`;
     main.addEventListener('click', (e) => {
       const b = e.target.closest('[data-tier]'); if (!b) return;
       const price = +b.dataset.price;
-      const go = (bal) => {
-        const s = load(); s.memberships[id] = b.dataset.tier; save(s);
+      const go = (bal, mem) => {
+        const s = load();
+        s.memberships[id] = mem || { tier: b.dataset.tier, channel: id, until: Date.now() + 30 * 86400000 };
+        save(s);
         if (WT.demo && WT.demo.active && WT.demo.state) WT.demo.state.sparks = bal;
-        WT.toast('Joined ' + b.dataset.tier);
+        WT.toast('Joined ' + (s.memberships[id].tier || b.dataset.tier));
         WT.route();
       };
       if (WT.bridge && WT.bridge.connected()) {
-        WT.bridge.joinClub({ channel: id, tier: b.dataset.tier, sparks: price }).then((body) => go(body.balance), (err) => WT.toast(err.message));
+        WT.bridge.joinClub({ channel: id, tier: b.dataset.tier, sparks: price }).then((body) => go(body.balance, body.member), (err) => WT.toast(err.message));
         return;
       }
-      const r = D.joinClub({ balance: (WT.v3 && WT.bridge && WT.bridge.connected() && WT.bridge.balance()) || (WT.demo && WT.demo.state && WT.demo.state.sparks) || 0, price, already: member === b.dataset.tier });
+      const r = D.joinClub({ balance: (WT.demo && WT.demo.state && WT.demo.state.sparks) || 0, price, already: tierName === b.dataset.tier });
       if (!r.ok) { WT.toast(r.error); return; }
       if (WT.demo && WT.demo.state) WT.demo.state.sparks = r.balance;
       go(r.balance);
@@ -190,21 +250,34 @@ function wire(WT, D) {
     document.title = 'Club — WUNDERLAND TV';
   };
 
-  WT.views.events = function (main) {
-    const list = events();
+  function paintEvents(main, list) {
     main.innerHTML = `<div class="page" data-testid="events"><div class="eyebrow">Events</div><h1>Premieres and <em>desks.</em></h1><p>RSVP keeps a reminder in Alerts for the hour before. Web push is used only when MUSIC sends a key.</p>
       ${list.map((e) => `<div class="req" data-id="${esc(e.id)}"><b>${esc(e.title)}</b><p class="muted">${new Date(e.at).toLocaleString()} · ${e.rsvp ? 'Going' : 'Not going'}</p><button class="btn sm" data-rsvp="${e.rsvp ? '0' : '1'}">${e.rsvp ? 'Cancel RSVP' : 'RSVP'}</button> <a class="btn sm" href="#/watch/${esc(e.videoId)}">Video</a></div>`).join('')}
       ${WT.footer()}</div>`;
+    if (main.dataset.bound) return;
+    main.dataset.bound = '1';
     main.addEventListener('click', (e) => {
       const b = e.target.closest('[data-rsvp]'); if (!b) return;
       const id = b.closest('.req').dataset.id;
-      const next = D.rsvp(list, id, b.dataset.rsvp === '1');
+      const next = D.rsvp(events(), id, b.dataset.rsvp === '1');
       const s = load(); s.events = next; save(s);
       if (WT.bridge && WT.bridge.connected()) WT.bridge.rsvp(id, b.dataset.rsvp === '1').catch((err) => WT.toast(err.message));
       WT.toast(b.dataset.rsvp === '1' ? 'RSVP saved' : 'RSVP cleared');
       WT.route();
     });
     document.title = 'Events — WUNDERLAND TV';
+  }
+  WT.views.events = function (main) {
+    const list = events();
+    paintEvents(main, list);
+    if (WT.bridge && WT.bridge.connected()) {
+      const at = location.hash;
+      WT.bridge.events().then((body) => {
+        if (location.hash !== at || !body || body.ok === false || !Array.isArray(body.events)) return;
+        const s = load(); s.events = body.events; save(s);
+        paintEvents(main, body.events);
+      }).catch(() => {});
+    }
   };
 
   WT.views.alerts = function (main) {

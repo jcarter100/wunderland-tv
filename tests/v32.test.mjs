@@ -46,12 +46,22 @@ test('genre and mood filters narrow search', () => {
 });
 
 test('club, rsvp, clips and schedule', () => {
+  const until = Date.now() + 86400000;
   assert.equal(D.membershipGate({ access: 'members', ch: 'c' }, {}), 'members');
-  assert.equal(D.membershipGate({ access: 'members', ch: 'c' }, { c: 'desk' }), null);
+  assert.equal(D.membershipGate({ access: 'members', ch: 'c' }, { c: { tier: 'desk', channel: 'c', until } }), null);
+  assert.equal(D.membershipGate({ access: 'members', ch: 'c' }, { c: { tier: 'desk', channel: 'c', until: Date.now() - 1000 } }), 'members');
   assert.equal(D.membershipGate({ access: 'free', ch: 'c' }, {}), null);
   const join = D.joinClub({ balance: 240, price: 100, already: false });
   assert.equal(join.balance, 140);
+  assert.equal(D.joinClub({ balance: 240, price: 9 }).ok, false);
+  assert.match(D.joinClub({ balance: 240, price: 9 }).error, /10/);
   assert.equal(D.joinClub({ balance: 10, price: 100 }).ok, false);
+  const wrapped = D.normalizeWrapped({ ok: true, year: 2026, minutes: 12, titles: 3, topChannel: 'ch', topVideo: 'Night', creatorViews: 9, creatorTitles: 2 });
+  assert.equal(wrapped.source, 'music');
+  assert.equal(wrapped.minutes, 12);
+  assert.equal(D.normalizeWrapped({ ok: false }), null);
+  assert.deepEqual(D.normalizeSearch({ ok: true, tracks: [{ title: 'A' }], videos: [] }).tracks[0].title, 'A');
+  assert.equal(D.normalizeSearch({ ok: false }).tracks.length, 0);
   const events = [{ id: 'e', title: 'Desk', at: Date.now() + 1000, rsvp: false }];
   assert.equal(D.rsvp(events, 'e', true)[0].rsvp, true);
   assert.equal(D.dueReminders([{ id: 'e', rsvp: true, at: Date.now() + 30 * 60000 }], Date.now()).length, 1);

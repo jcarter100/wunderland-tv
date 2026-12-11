@@ -272,6 +272,7 @@
     html += longs.slice(3).map((v) => WT.ui.hcard(v, { tags: true })).join('');
     if (!vids.length && !chans.length && !pls.length) html += WT.ui.empty({ icon: 'search', title: 'No', em: 'results.', text: `Nothing matches “${esc(query)}”${active.length ? ' with these filters' : ''}. Try different keywords${active.length ? ', or clear the filters' : ''}.`, actions: active.length ? `<a class="btn" href="#/results?q=${encodeURIComponent(query)}">Clear filters</a>` : `<a class="btn" href="#/">Back to home →</a>` });
     main.innerHTML = `<div class="page">${html}</div></div>`;
+    if (WT.discover && WT.discover.attachSearch) WT.discover.attachSearch(main, q);
     main.querySelector('[data-toggle-f]').onclick = () => { const n = new URLSearchParams(q); if (open) n.delete('f'); else n.set('f', '1'); WT.go('#/results?' + n.toString()); };
     main.addEventListener('click', (e) => { const b = e.target.closest('[data-href]'); if (b) WT.go(b.dataset.href); });
     document.title = query + ' — WUNDERLAND TV';
