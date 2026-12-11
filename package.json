@@ -1,11 +1,11 @@
 {
   "name": "wunderland-tv",
-  "version": "3.1.0",
+  "version": "3.2.0",
   "private": true,
   "description": "WUNDERLAND TV — videos, Snips and channels.",
   "scripts": {
     "start": "python3 -m http.server 8080",
-    "lint": "node --check js/core.js && node --check js/account.js && node --check js/logic.js && node --check js/demo.js && node --check js/store.js && node --check js/ui.js && node --check js/player.js && node --check js/comments.js && node --check js/views1.js && node --check js/views2.js && node --check js/views3.js && node --check js/bridge.js && node --check js/v3.js && node --check js/app.js && node --check js/captions.js && node --check sw.js",
+    "lint": "node --check js/core.js && node --check js/account.js && node --check js/logic.js && node --check js/demo.js && node --check js/store.js && node --check js/ui.js && node --check js/player.js && node --check js/comments.js && node --check js/views1.js && node --check js/views2.js && node --check js/views3.js && node --check js/bridge.js && node --check js/v3.js && node --check js/discover.js && node --check js/app.js && node --check js/captions.js && node --check sw.js",
     "test": "node --test tests/*.mjs",
     "demo": "python3 -m http.server 8080"
   }

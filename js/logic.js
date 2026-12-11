@@ -7,7 +7,7 @@
     window.WT.logic = api;
   }
 })(function () {
-  const VERSION = '3.1.0';
+  const VERSION = '3.2.0';
   const DAY = 86400000;
   const SOURCES = ['home', 'search', 'subs', 'watch', 'music', 'direct', 'external'];
   const SAMPLE = '/assets/demo/reel.mp4';
@@ -325,6 +325,7 @@
       vid({ id: 'v_hex', title: 'Archive drop 09', desc: 'Fresh from a channel you follow.', cat: 'Archive', tags: ['archive'], duration: 15, views: 90, published: now - 2 * DAY, ch: 'ch_hex', owner: 'u_hex' }),
       vid({ id: 'v_blaze', title: 'Because trailer', desc: 'Same shelf as the film you finished.', cat: 'Cinema', tags: ['film'], duration: 15, views: 500, published: now - 8 * DAY, ch: 'ch_desk', owner: 'u_desk' }),
       vid({ id: 'v_private', title: 'Desk private cut', desc: 'Only on your channel.', cat: 'Behind the scenes', tags: ['private'], duration: 15, views: 3, visibility: 'private', published: now - 1 * DAY, ch: 'ch_ada' }),
+      vid({ id: 'v_club', title: 'Members desk', desc: 'A members-only cut.', cat: 'Cinema', tags: ['club'], duration: 15, views: 40, published: now - 1 * DAY, ch: 'ch_ada', access: 'members' }),
     ];
     const channels = [
       { id: 'ch_ada', name: 'Ada Glyph', handle: '@adaglyph', mono: 'AG', subs: 1280, videoCount: 6, verified: true, desc: 'House channel for the 3.0.0 demo. Films, music videos, premieres.', banner: 3, joined: now - 400 * DAY, links: ['music.wunderland.gg'], location: 'Wunderland' },

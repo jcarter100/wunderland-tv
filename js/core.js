@@ -78,7 +78,7 @@ window.WT = window.WT || {};
   const verified = () => `<svg class="verified" viewBox="0 0 24 24" aria-label="Verified"><path d="M7.5 2h9l4.5 10-4.5 10h-9L3 12z" fill="currentColor"/><path d="M8 12.5l2.7 2.7L16.5 9" stroke="var(--bg)" stroke-width="2" fill="none"/></svg>`;
 
   /* ---------- site identity ---------- */
-  WT.VERSION = '3.1.0';
+  WT.VERSION = '3.2.0';
   WT.SITE = { name: 'WUNDERLAND TV', url: (window.WT_CONFIG && window.WT_CONFIG.siteUrl) || location.origin + '/' };
   // absolute, canonical link for sharing (hash routes); the app itself keeps using relative paths
   WT.shareURL = (hash) => WT.SITE.url + (hash ? (hash[0] === '#' ? hash : '#' + hash) : '');

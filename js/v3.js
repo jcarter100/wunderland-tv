@@ -289,6 +289,14 @@
   };
 
   const CHANGELOG = [
+    { version: '3.2.0', date: '2026-12-11', title: 'Discovery and community', points: [
+      'Wrapped recap with a shareable link, for viewers and for your channel.',
+      'Radio stations seeded from a video, with a WUNDERLAND MUSIC track in the same queue.',
+      'Fan club tiers. Members-only videos stay locked until you join. Sparks move when the MUSIC wallet answers.',
+      'Events and premieres with RSVP, and an in-app reminder in the hour before. Web push stays off until MUSIC sends a key.',
+      'Schedule a video off Home, and save a clip as a start and end.',
+      'Search filters for genre and mood, plus a MUSIC link that remains if that site is down.',
+    ] },
     { version: '3.1.0', date: '2026-12-11', title: 'Connected', points: [
       'Sparks tips, paid videos and premieres use the WUNDERLAND MUSIC wallet when /api/tv/bridge answers. If it does not, the 3.0 preview stays and nothing is charged.',
       'Collab requests, shared playlists and co-hosted shows sync to the account when MUSIC accepts them, and stay on this browser otherwise.',

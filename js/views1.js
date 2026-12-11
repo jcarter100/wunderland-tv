@@ -45,6 +45,7 @@
     else if (cat === 'New to you') list = feedOrder(list.filter((v) => !watched.has(v.id)), 'new');
     else if (cat !== 'All') list = feedOrder(list.filter((v) => v.cat === cat), cat);
     else list = feedOrder(list, 'all');
+    if (WT.discover) list = list.filter((v) => !WT.discover.isScheduled(v));
     const shorts = feedOrder(vids.filter((v) => v.short), 'shorts');
     const tick = WT.store.allChannels().map((c) => c.name).concat(['Now open for uploads', 'Precision playback', 'Your films, your channel', 'Where stories become systems']);
     let html = st().settings.ticker ? `<div class="ticker" aria-hidden="true"><div class="ticker-track">${tick.concat(tick).map((t) => `<span>${esc(t)}</span>`).join('')}</div></div>` : '';
@@ -97,8 +98,11 @@
         <div class="desc"></div><section class="comments"></section></div>
       <aside class="w-side"></aside></div>`;
     const P = WT.player;
-    const locked = WT.v3 && WT.v3.lockOf(v);
-    if (locked) {
+    const locked = (WT.v3 && WT.v3.lockOf(v)) || (WT.discover && WT.discover.gate(v));
+    if (locked === 'members') {
+      if (P.current) P.stop();
+      main.querySelector('.player-slot').innerHTML = `<div class="gate" data-testid="club-gate"><div class="eyebrow">Fan club</div><h2>Members only</h2><p><a class="btn solid" href="#/club/${esc(v.ch)}">Join the club</a></p></div>`;
+    } else if (locked) {
       if (P.current) P.stop();
       main.querySelector('.player-slot').innerHTML = WT.v3.gateHTML(v);
       const unlock = main.querySelector('[data-unlock]');
@@ -116,6 +120,12 @@
     P.onTheater = () => { st().settings.theater = !st().settings.theater; WT.store.save(); main.querySelector('.watch').classList.toggle('theater', st().settings.theater); P.setTheaterIcon(st().settings.theater); };
     const order = () => (pl ? (plState.order || pl.items).filter((x) => WT.store.getVideo(x)) : []);
     P.nextProvider = (manual) => {
+      if (q.get('station') && WT.discover) {
+        const station = WT.discover.stationFor(v);
+        const i = station.queue.findIndex((x) => x.id === v.id);
+        const n = station.queue[i + 1];
+        if (n) return { hash: '#/watch/' + n.id + '?station=1', video: n, immediate: !!manual };
+      }
       if (pl) {
         const o = order(); const i = o.indexOf(v.id); let n = o[i + 1];
         if (!n && plState.loop) n = o[0];
@@ -238,6 +248,7 @@
     if (f.sort === 'date') vids.sort((a, b) => b.published - a.published);
     if (f.sort === 'views') vids.sort((a, b) => b.views - a.views);
     if (f.sort === 'rating') vids.sort((a, b) => b.likes / (b.likes + b.dislikes + 1) - a.likes / (a.likes + a.dislikes + 1));
+    if (WT.discoverLogic) vids = WT.discoverLogic.filterCatalog(vids, { q: '', genre: q.get('genre') || '', mood: q.get('mood') || '' });
     const chans = !f.type || f.type === 'channel' ? WT.store.allChannels().filter((c) => terms.length && terms.every((w) => (c.name + ' ' + c.handle + ' ' + c.desc).toLowerCase().includes(w))) : [];
     const allPl = WT.store.searchablePlaylists();
     const pls = !f.type || f.type === 'playlist' ? allPl.filter((p) => p && terms.length && terms.every((w) => (p.name + ' ' + (p.desc || '')).toLowerCase().includes(w))) : [];
@@ -247,6 +258,10 @@
     let html = `<div class="results"><div class="filters-bar"><button class="btn ${open ? 'on' : ''}" data-toggle-f>${icon('filter')} Filters${active.length ? ' (' + active.length + ')' : ''}</button>
       ${active.map(([k, v]) => `<a class="chip on" href="${link(k, v)}" style="display:inline-flex;align-items:center;gap:6px">${esc((FILTERS[k].find((x) => x[0] === v) || [])[1])} ×</a>`).join('')}
       <span class="muted" style="margin-left:auto;font-size:12.5px">${(() => { const n = vids.length + chans.length + pls.length; return fmtCount(n) + (n === 1 ? ' result' : ' results'); })()} for “${esc(query)}”</span></div>`;
+    if (WT.discoverLogic) {
+      const tune = (k, val) => { const n = new URLSearchParams(q); if (!val || val === 'All') n.delete(k); else n.set(k, val); return '#/results?' + n.toString(); };
+      html += `<div class="chips" data-testid="search-filters">${WT.discoverLogic.GENRES.map((g) => `<a class="chip ${(q.get('genre') || 'All') === g ? 'on' : ''}" href="${tune('genre', g)}">${esc(g)}</a>`).join('')}${WT.discoverLogic.MOODS.map((m) => `<a class="chip ${(q.get('mood') || 'All') === m ? 'on' : ''}" href="${tune('mood', m)}">${esc(m)}</a>`).join('')}<a class="chip" href="${esc(WT.logic.musicListenUrl(WT.logic.musicOrigin('', location.hostname), { q: query || 'wunderland' }))}" target="_blank" rel="noopener">MUSIC</a></div>`;
+    }
     if (open) html += `<div class="filters">${[['date', 'Upload date'], ['type', 'Type'], ['dur', 'Duration'], ['feat', 'Features'], ['sort', 'Sort by']].map(([k, label]) => `<div><h4>${label}</h4>${FILTERS[k].map((o) => `<button class="${f[k] === o[0] && !(k === 'sort' && o[0] === 'relevance') ? 'on' : ''}" data-href="${link(k, o[0])}">${esc(o[1])}</button>`).join('')}</div>`).join('')}</div>`;
     html += chans.map((c) => `<div class="chcard"><a class="hexwrap" href="#/channel/${esc(c.id)}">${WT.ui.chHex(c, 136)}</a><div><a href="#/channel/${esc(c.id)}"><h3>${esc(c.name)}${c.verified ? verified() : ''}</h3></a><p>${esc(c.handle)} · ${fmtCount(c.subs)} subscribers · ${WT.store.channelVideos(c.id).length} videos</p><p>${esc(c.desc.split('\n')[0])}</p></div><div>${WT.ui.subBtn(c.id)}</div></div>`).join('');
     html += pls.map((p) => `<div class="hcard">${(() => { const fv = WT.store.getVideo(p.items[0]); return `<div class="plcard" style="animation:none"><div class="stack"><a class="thumb" href="#/playlist/${esc(p.id)}">${fv ? `<img src="${esc(fv.thumb)}" alt="">` : ''}<span class="count">${icon('playlist')}${p.items.length} videos</span></a></div></div>`; })()}<div><a href="#/playlist/${esc(p.id)}"><h3>${esc(p.name)}</h3></a><div class="meta">${esc(p.channel ? p.channel.name : p.owner ? p.owner.name : '')} · Playlist</div><div class="snip" style="margin-top:10px">${esc(p.desc || '')}</div><p><a class="btn line sm" href="#/playlist/${esc(p.id)}" style="margin-top:12px">View full playlist</a></p></div></div>`).join('');
@@ -257,6 +272,7 @@
     html += longs.slice(3).map((v) => WT.ui.hcard(v, { tags: true })).join('');
     if (!vids.length && !chans.length && !pls.length) html += WT.ui.empty({ icon: 'search', title: 'No', em: 'results.', text: `Nothing matches “${esc(query)}”${active.length ? ' with these filters' : ''}. Try different keywords${active.length ? ', or clear the filters' : ''}.`, actions: active.length ? `<a class="btn" href="#/results?q=${encodeURIComponent(query)}">Clear filters</a>` : `<a class="btn" href="#/">Back to home →</a>` });
     main.innerHTML = `<div class="page">${html}</div></div>`;
+    if (WT.discover && WT.discover.attachSearch) WT.discover.attachSearch(main, q);
     main.querySelector('[data-toggle-f]').onclick = () => { const n = new URLSearchParams(q); if (open) n.delete('f'); else n.set('f', '1'); WT.go('#/results?' + n.toString()); };
     main.addEventListener('click', (e) => { const b = e.target.closest('[data-href]'); if (b) WT.go(b.dataset.href); });
     document.title = query + ' — WUNDERLAND TV';
