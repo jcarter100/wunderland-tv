@@ -1,5 +1,15 @@
 # WUNDERLAND TV changelog
 
+## 3.1.0 — 2026-12-11
+
+Connected.
+
+- Sparks tips, paid videos and premieres use the WUNDERLAND MUSIC wallet when `GET /api/tv/bridge` answers. If it does not, the 3.0 preview stays and nothing is charged.
+- Collab requests, members and co-hosted shows sync through `/api/tv/bridge/collab` when MUSIC accepts them.
+- A co-hosted show plays the Mux `playbackUrl` when the browser can play HLS. Otherwise the stage file plays and the URL is shown.
+- Offline downloads still require the video host to send `Access-Control-Allow-Origin` for this site. See `docs/music-bridge.md`.
+- Capacitor store icons, splash, and signing placeholders. See `docs/capacitor.md`.
+
 ## 3.0.0 — 2026-12-11
 
 The video desk.

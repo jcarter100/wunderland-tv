@@ -102,7 +102,11 @@
       if (P.current) P.stop();
       main.querySelector('.player-slot').innerHTML = WT.v3.gateHTML(v);
       const unlock = main.querySelector('[data-unlock]');
-      if (unlock) unlock.onclick = () => { const r = WT.v3.unlock(v); if (!r.ok) WT.toast(r.error); else { WT.toast('Unlocked'); WT.route(); } };
+      if (unlock) unlock.onclick = () => {
+        const done = (r) => { if (!r || !r.ok) WT.toast((r && r.error) || 'Could not unlock'); else { WT.toast('Unlocked'); WT.route(); } };
+        const r = WT.v3.unlock(v);
+        if (r && r.then) r.then(done, (e) => WT.toast(e.message)); else done(r);
+      };
     } else {
       P.mount(main.querySelector('.player-slot'));
       P.load(v, { t: q.get('t') != null ? +q.get('t') : undefined });

@@ -39,3 +39,31 @@ Purchases stay on music.wunderland.gg. Do not add an in-app Sparks checkout. The
 
 - `androidScheme` is `https`.
 - Picture-in-picture needs `android:supportsPictureInPicture="true"` on the activity. Add that in the generated manifest when you create the project.
+
+## Store readiness (3.1.0)
+
+Icons and a splash are placeholders in `capacitor/resources/` (1024 and 512 app icons, 2732 splash). They are solid frames so the project has the sizes stores ask for. Replace them with the finished glyph artwork before submission. Do not commit signing keys.
+
+The owner fills these in locally. They are not in the repo:
+
+| Placeholder | Used for |
+| --- | --- |
+| `APPLE_TEAM_ID` | Apple Developer team, 10 characters |
+| `APPLE_ID` | Apple ID email for App Store Connect |
+| `ASC_KEY_ID` and `ASC_ISSUER_ID` | App Store Connect API key |
+| `GOOGLE_PLAY_SERVICE_ACCOUNT` | Path to the Play Console JSON key, kept outside git |
+
+### iOS signing
+
+1. Create the App ID `gg.wunderland.tv` in the Apple Developer account (`APPLE_TEAM_ID`).
+2. In Xcode, set the team to `APPLE_TEAM_ID` and enable Automatically manage signing.
+3. Archive with the distribution certificate for `APPLE_ID`. Upload with Transporter or `xcrun altool` using the App Store Connect API key (`ASC_KEY_ID`, `ASC_ISSUER_ID`). The `.p8` file stays on the owner’s machine.
+
+### Android signing
+
+1. `keytool -genkeypair` a release keystore. Store the passwords in the owner’s password manager, not in git.
+2. In `android/app/build.gradle`, point `signingConfigs.release` at that keystore.
+3. `./gradlew bundleRelease`.
+4. Play Console upload uses `GOOGLE_PLAY_SERVICE_ACCOUNT`. The JSON key is not committed.
+
+Purchases stay on music.wunderland.gg. The shell must not add an in-app Sparks checkout.

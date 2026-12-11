@@ -7,7 +7,7 @@
     window.WT.logic = api;
   }
 })(function () {
-  const VERSION = '3.0.0';
+  const VERSION = '3.1.0';
   const DAY = 86400000;
   const SOURCES = ['home', 'search', 'subs', 'watch', 'music', 'direct', 'external'];
   const SAMPLE = '/assets/demo/reel.mp4';
@@ -254,6 +254,49 @@
     return v.cat === 'Music';
   }
 
+  function interpretBridge(body) {
+    if (!body || typeof body !== 'object' || body.ok === false) return { connected: false, paymentsLive: false, balance: null, push: null, version: '' };
+    const wallet = body.wallet || {};
+    const balance = Number(wallet.balance);
+    return {
+      connected: true,
+      paymentsLive: !!wallet.paymentsLive,
+      balance: Number.isFinite(balance) ? balance : null,
+      push: body.push && body.push.publicKey ? { publicKey: String(body.push.publicKey) } : null,
+      version: body.version || '',
+    };
+  }
+
+  function pickPlayback(show, canNativeHls) {
+    const stage = (show && (show.fallbackUrl || show.stageUrl)) || '';
+    const url = show && show.playbackUrl ? String(show.playbackUrl) : '';
+    if (!url) return { src: stage, mode: 'stage', playbackUrl: '' };
+    const hls = /\.m3u8(\?|$)/i.test(url);
+    if (!hls || canNativeHls) return { src: url, mode: 'mux', playbackUrl: url };
+    return { src: stage, mode: 'mux-unsupported', playbackUrl: url };
+  }
+
+  function downloadCors(pageOrigin, mediaUrl) {
+    let mediaOrigin = '';
+    try { mediaOrigin = mediaUrl ? new URL(mediaUrl, pageOrigin).origin : pageOrigin; } catch (e) { mediaOrigin = ''; }
+    if (!mediaOrigin || mediaOrigin === pageOrigin) return { sameOrigin: true, note: '' };
+    return {
+      sameOrigin: false,
+      note: 'Offline save needs the video host (' + mediaOrigin + ') to send Access-Control-Allow-Origin: ' + pageOrigin + '. Add Access-Control-Allow-Credentials: true when the file is private. A CDN must allow GET from tv.wunderland.gg, not only music.wunderland.gg.',
+    };
+  }
+
+  function mergeCollab(local, remote) {
+    const base = local || { requests: [], members: {}, shows: [] };
+    if (!remote) return { requests: base.requests || [], members: base.members || {}, shows: base.shows || [], source: 'local' };
+    return {
+      requests: Array.isArray(remote.requests) ? remote.requests : (base.requests || []),
+      members: remote.members && typeof remote.members === 'object' ? remote.members : (base.members || {}),
+      shows: Array.isArray(remote.shows) ? remote.shows : (base.shows || []),
+      source: 'music',
+    };
+  }
+
   function createDemoState(now) {
     now = now || Date.now();
     const ink = '#111111';
@@ -340,5 +383,6 @@
     VERSION, DAY, SOURCES, emptySources, thumb, buildShelves, similarVideos, dayKey, fillDays, analyticsModel, chartPoints,
     bumpSource, classifyLanding, addWatchSeconds, monetizationState, applyTip, applyUnlock, lockState,
     createRequest, respondRequest, applyAccepted, canEditPlaylist, musicOrigin, musicListenUrl, musicNote, isMusicVideo, createDemoState,
+    interpretBridge, pickPlayback, downloadCors, mergeCollab,
   };
 });
