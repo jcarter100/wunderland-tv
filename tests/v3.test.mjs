@@ -8,15 +8,15 @@ const L = require('../js/logic.js');
 
 const NOW = Date.parse('2026-12-11T18:00:00Z');
 
-test('version is 3.0.0 everywhere it is displayed', () => {
-  assert.equal(L.VERSION, '3.0.0');
+test('displayed version matches package, changelog and index', () => {
+  assert.equal(L.VERSION, '3.1.0');
   const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
-  assert.equal(pkg.version, '3.0.0');
+  assert.equal(pkg.version, '3.1.0');
   const log = readFileSync(new URL('../CHANGELOG.md', import.meta.url), 'utf8');
-  assert.match(log, /## 3\.0\.0/);
+  assert.match(log, /## 3\.1\.0/);
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   assert.match(html, /manifest\.webmanifest/);
-  assert.match(html, /js\/v3\.js\?v=3\.0\.0/);
+  assert.match(html, /js\/v3\.js\?v=3\.1\.0/);
   assert.match(html, /js\/logic\.js/);
 });
 

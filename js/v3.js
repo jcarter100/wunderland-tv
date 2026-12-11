@@ -21,9 +21,14 @@
     try { if (localStorage.getItem('WT_MONETIZATION') === '1') preview = true; } catch (e) { /* ignore */ }
     if (WT.demo && WT.demo.active && WT.demo.state) preview = preview || !!WT.demo.state.preview;
     else preview = preview || !!loadLedger().preview;
-    return L().monetizationState({ config: cfg, preview });
+    const base = L().monetizationState({ config: cfg, preview });
+    if (WT.bridge && WT.bridge.connected()) {
+      return { on: true, paymentsLive: WT.bridge.paymentsLive(), preview: !WT.bridge.paymentsLive(), server: true, connected: true };
+    }
+    return Object.assign({ connected: false }, base);
   }
   function balance() {
+    if (WT.bridge && WT.bridge.connected() && WT.bridge.balance() != null) return WT.bridge.balance();
     if (WT.demo && WT.demo.active && WT.demo.state) return WT.demo.state.sparks;
     return loadLedger().sparked || 0;
   }
@@ -111,8 +116,8 @@
     const m = seriesFrom(a);
     const f = flag();
     const srcMax = Math.max(1, ...Object.values(m.sources));
-    const moneyNote = f.paymentsLive
-      ? 'Sparks on this channel settle through WUNDERLAND MUSIC.'
+    const moneyNote = f.connected
+      ? (f.paymentsLive ? 'Tips and unlocks use your WUNDERLAND MUSIC Sparks wallet.' : 'MUSIC answered, but paymentsLive is off. Balances sync; cards are not charged from TV.')
       : 'Sparks preview is on this browser only. TV has no payment processor — nothing is charged. Real Sparks stay on music.wunderland.gg.';
     return `<div data-testid="analytics-dash"><div class="stats"><div><b>${fmtCount(a.subs)}</b><span>Subscribers</span></div><div><b>${fmtCount(a.totals.views)}</b><span>Lifetime views</span></div><div><b>${fmtCount(m.views28)}</b><span>Views · 28 days</span></div><div><b>${fmtFull(Math.round(m.watchSeconds / 60))}</b><span>Watch minutes · 28 days</span></div>${f.on ? `<div><b>${fmtCount(m.earningsSparks)}</b><span>Sparks earned</span></div>` : ''}</div>
       <div class="chart-grid"><section><h3>Views</h3>${svgLine(m.series, 'views', 'var(--ink)')}<p class="muted">One counted view per viewer per video every 6 hours, from the TV server when it is connected. Demo fills a local series.</p></section>
@@ -129,8 +134,8 @@
   function monetizeHTML() {
     const f = flag();
     const mine = WT.store.myVideos();
-    if (!f.on) return `<p class="note">The Sparks preview is off. TV does not talk to a payment processor. Enable the preview in Settings to set prices on this browser, or wait until the TV server accepts the additive monetization columns.</p>`;
-    return `<p class="note">${f.paymentsLive ? 'Payments are live.' : 'Preview only. Prices are stored on this browser (or in demo data). They are not charged. WUNDERLAND MUSIC still owns the real Sparks wallet.'}</p>
+    if (!f.on) return `<p class="note">The Sparks preview is off, and WUNDERLAND MUSIC did not answer <code>/api/tv/bridge</code>. Nothing is charged. Enable the preview in Settings, or connect MUSIC when that route exists.</p>`;
+    return `<p class="note">${f.connected ? (f.paymentsLive ? 'Connected to the MUSIC wallet.' : 'MUSIC wallet answered with paymentsLive off. Local preview prices still apply on this browser.') : 'Preview only. Prices are stored on this browser (or in demo data). They are not charged. WUNDERLAND MUSIC still owns the real Sparks wallet.'}</p>
       <p class="muted">Balance ${fmtCount(balance())} Sparks · <a href="${esc(musicOrigin())}/wallet">Open the Music wallet</a></p>
       <div class="table-wrap"><table class="table"><thead><tr><th>Video</th><th>Access</th><th>Sparks</th><th></th></tr></thead><tbody>
       ${mine.map((v) => { const d = decorate(v); return `<tr data-id="${esc(v.id)}"><td>${esc(d.title)}</td><td>${esc(d.access || 'free')}</td><td>${d.price || 0}</td><td><button class="btn sm" data-price>Set</button></td></tr>`; }).join('')}
@@ -179,23 +184,48 @@
     main.innerHTML = `<div class="page live-page" data-testid="live-page"><div class="player-slot"></div>
       <div class="live-head"><span class="live-dot">Live</span><h1>${esc(show.title)}</h1><p>${fmtCount(show.viewers)} watching</p></div>
       <div class="live-grid"><div><div class="label">Stage</div><div class="cohost-row">${host ? `<a href="#/channel/${esc(host.id)}">${WT.ui.chHex(host, 48)}<span>${esc(host.name)} · host</span></a>` : ''}${cos.map((c) => `<a href="#/channel/${esc(c.id)}">${WT.ui.chHex(c, 48)}<span>${esc(c.name)} · co-host</span></a>`).join('')}</div>
-        ${f.on ? `<div class="tip-box" data-testid="tip-box"><div class="label">Tip the desk</div><p>Balance ${fmtCount(balance())} Sparks. ${f.paymentsLive ? '' : 'Preview — nothing is charged.'}</p><div class="tip-row">${[10, 50, 100, 250].map((n) => `<button class="btn" data-tip="${n}">${n}</button>`).join('')}</div></div>` : '<p class="note">Tipping is off until the Sparks preview or a live payments flag is on.</p>'}
+        ${f.on ? `<div class="tip-box" data-testid="tip-box"><div class="label">Tip the desk</div><p data-testid="live-source">Balance ${fmtCount(balance())} Sparks. ${f.connected ? (f.paymentsLive ? 'Charged to your MUSIC wallet.' : 'MUSIC is connected. paymentsLive is off.') : 'Preview — nothing is charged.'}</p><p class="muted" data-testid="mux-note"></p><div class="tip-row">${[10, 50, 100, 250].map((n) => `<button class="btn" data-tip="${n}">${n}</button>`).join('')}</div></div>` : '<p class="note">Tipping is off until the Sparks preview or the MUSIC wallet answers.</p>'}
         <p class="muted" style="margin-top:16px"><a href="#/collab">Ask to co-host</a> · <a href="${esc(musicOrigin())}/live">Music live rooms</a></p></div>
         <aside class="tip-log"><div class="label">Recent tips</div>${(bag().tips || []).filter((t) => t.showId === show.id).slice(-8).reverse().map((t) => `<div class="tip-line"><b>${t.sparks}</b><span>${esc(t.from)}</span></div>`).join('') || '<p class="muted">No tips yet.</p>'}</aside></div>${WT.footer()}</div>`;
-    if (v && !lockOf(v)) {
+    const stage = v && !lockOf(v) ? v : null;
+    function mountStage(src, note) {
+      const slot = main.querySelector('.player-slot');
+      const muxNote = main.querySelector('[data-testid="mux-note"]');
+      if (muxNote) muxNote.textContent = note || '';
+      if (!stage && !src) { slot.innerHTML = '<div class="gate"><p>The stage video is not available.</p></div>'; return; }
       const P = WT.player;
-      P.mount(main.querySelector('.player-slot'));
-      P.load(v, { autoplay: true });
+      if (!P.root || !slot.contains(P.root)) P.mount(slot);
+      const clip = Object.assign({}, stage || { id: show.id, title: show.title, ch: show.host, thumb: '', duration: 0 }, src ? { url: src } : {});
+      P.load(clip, { autoplay: true });
       P.nextProvider = () => null;
-    } else main.querySelector('.player-slot').innerHTML = '<div class="gate"><p>The stage video is not available.</p></div>';
+    }
+    mountStage('', '');
+    if (WT.bridge && WT.bridge.connected()) {
+      const at = location.hash;
+      WT.bridge.show(id).then((body) => {
+        if (location.hash !== at) return;
+        const remote = (body && body.show) || body || {};
+        const play = L().pickPlayback(Object.assign({ fallbackUrl: stage && stage.url }, show, remote), WT.bridge.canNativeHls());
+        const note = play.mode === 'mux' ? 'Playing the Mux stream.' : play.mode === 'mux-unsupported' ? 'Mux HLS is ready (' + play.playbackUrl + ') but this browser cannot play it natively. The stage file is playing instead.' : '';
+        if (play.mode === 'mux') mountStage(play.src, note);
+        else if (note) { const n = main.querySelector('[data-testid="mux-note"]'); if (n) n.textContent = note; }
+      }).catch(() => {});
+    }
     main.addEventListener('click', (e) => {
       const b = e.target.closest('[data-tip]'); if (!b) return;
-      const r = L().applyTip({ balance: balance(), amount: +b.dataset.tip });
-      if (!r.ok) { WT.toast(r.error); return; }
-      saveBag((s) => { s.sparks = r.balance; s.tips = (s.tips || []).concat([{ id: 'tip_' + Date.now().toString(36), showId: show.id, from: (WT.store.me() && WT.store.me().ch) || 'you', to: show.host, sparks: r.amount, at: Date.now() }]); if (s.sparked != null) s.sparked = r.balance; });
-      setBalance(r.balance);
-      WT.toast('Sent ' + r.amount + ' Sparks');
-      WT.route();
+      const amount = +b.dataset.tip;
+      const finish = (r) => {
+        if (!r || !r.ok) { WT.toast((r && r.error) || 'Tip failed'); return; }
+        saveBag((s) => { s.sparks = r.balance; s.tips = (s.tips || []).concat([{ id: 'tip_' + Date.now().toString(36), showId: show.id, from: (WT.store.me() && WT.store.me().ch) || 'you', to: show.host, sparks: r.amount || amount, at: Date.now() }]); if (s.sparked != null) s.sparked = r.balance; });
+        setBalance(r.balance);
+        WT.toast('Sent ' + (r.amount || amount) + ' Sparks');
+        WT.route();
+      };
+      if (WT.bridge && WT.bridge.connected()) {
+        WT.bridge.tip({ sparks: amount, showId: show.id, to: show.host }).then((body) => finish({ ok: true, balance: body.balance, amount }), (err) => finish({ ok: false, error: err.message }));
+        return;
+      }
+      finish(L().applyTip({ balance: balance(), amount }));
     });
     document.title = show.title + ' — WUNDERLAND TV';
     return () => { WT.player.nextProvider = null; };
@@ -208,7 +238,7 @@
     const reqs = b.requests || [];
     const mine = reqs.filter((r) => r.to === me.ch || r.from === me.ch);
     const chName = (id) => { const c = WT.store.getChannel(id); return c ? c.name : id; };
-    main.innerHTML = `<div class="page" data-testid="collab-page"><div class="hero-band"><div><div class="eyebrow">Collab</div><h1>Make it <em>together.</em></h1><p>Shared playlists, co-hosted shows, and creator-to-creator requests. Kept on this browser until the TV server has collab tables.</p></div></div>
+    main.innerHTML = `<div class="page" data-testid="collab-page"><div class="hero-band"><div><div class="eyebrow">Collab</div><h1>Make it <em>together.</em></h1><p data-testid="collab-source">${(WT.bridge && WT.bridge.connected()) ? 'Saved to your WUNDERLAND Account through MUSIC.' : 'Kept on this browser until MUSIC answers /api/tv/bridge/collab.'}</p></div></div>
       <section class="lib-sec"><div class="shelf-head"><h2>Requests</h2></div>
         ${mine.length ? mine.map((r) => `<div class="req" data-id="${esc(r.id)}"><div><b>${esc(chName(r.from))}</b> → ${esc(chName(r.to))} · ${esc(r.kind)} · ${esc(r.status)}</div><p class="muted">${esc(r.note || '')}</p>${r.status === 'pending' && r.to === me.ch ? `<div class="row"><button class="btn solid sm" data-acc="1">Accept</button><button class="btn sm" data-acc="0">Decline</button></div>` : ''}${r.status === 'pending' && r.from === me.ch ? `<button class="btn sm" data-acc="0">Cancel</button>` : ''}</div>`).join('') : '<p class="muted">No requests yet.</p>'}
       </section>
@@ -225,8 +255,9 @@
       if (!made.ok) { WT.toast(made.error); return; }
       made.request.playlistId = fd.get('kind') === 'playlist' ? ((WT.store.U().playlists[0] && WT.store.U().playlists[0].id) || null) : null;
       saveBag((s) => { s.requests = (s.requests || []).concat([made.request]); });
-      WT.toast('Request sent');
-      WT.route();
+      const after = () => { WT.toast('Request sent'); WT.route(); };
+      if (WT.bridge && WT.bridge.connected()) WT.bridge.pushRequest(made.request).then(after, (err) => { WT.toast(err.message); after(); });
+      else after();
     };
     main.addEventListener('click', (e) => {
       const btt = e.target.closest('[data-acc]'); if (!btt) return;
@@ -235,15 +266,16 @@
       if (!res.ok) { WT.toast(res.error); return; }
       const applied = L().applyAccepted(res.request, bag().shows || [], bag().members || {});
       saveBag((s) => { s.requests = res.requests; s.shows = applied.shows; s.members = applied.members; });
-      WT.toast(res.request.status === 'accepted' ? 'Collab accepted' : 'Request updated');
-      WT.route();
+      const after = () => { WT.toast(res.request.status === 'accepted' ? 'Collab accepted' : 'Request updated'); WT.route(); };
+      if (WT.bridge && WT.bridge.connected()) WT.bridge.respond(id, btt.dataset.acc === '1').then(after, (err) => { WT.toast(err.message); after(); });
+      else after();
     });
     document.title = 'Collab — WUNDERLAND TV';
   };
 
   WT.views.downloads = function (main) {
     const items = loadLedger().downloads || [];
-    main.innerHTML = `<div class="page" data-testid="downloads-page"><div class="hero-band"><div><div class="eyebrow">Offline</div><h1>Saved <em>videos.</em></h1><p>Downloads stay in this browser. They play with no network when the file was stored.</p></div></div>
+    main.innerHTML = `<div class="page" data-testid="downloads-page"><div class="hero-band"><div><div class="eyebrow">Offline</div><h1>Saved <em>videos.</em></h1><p>Downloads stay in this browser. They play with no network when the file was stored. ${esc(L().downloadCors(location.origin, 'https://music.wunderland.gg/api/tv/media/v/example').note)}</p></div></div>
       ${items.length ? `<div class="dl-list">${items.map((d) => `<div class="dl-row" data-id="${esc(d.id)}"><div><b>${esc(d.title)}</b><small>${fmtCount(d.bytes || 0)} bytes · ${new Date(d.at).toLocaleDateString()}</small></div><a class="btn sm" href="#/watch/${esc(d.id)}">Play</a><button class="btn sm" data-rm>Remove</button></div>`).join('')}</div>` : WT.ui.empty({ compact: true, title: 'Nothing', em: 'saved.', text: 'Use Download on a video. Sample films save when the host allows it; your own uploads need the TV server.' })}
       ${WT.footer()}</div>`;
     main.addEventListener('click', async (e) => {
@@ -257,6 +289,13 @@
   };
 
   const CHANGELOG = [
+    { version: '3.1.0', date: '2026-12-11', title: 'Connected', points: [
+      'Sparks tips, paid videos and premieres use the WUNDERLAND MUSIC wallet when /api/tv/bridge answers. If it does not, the 3.0 preview stays and nothing is charged.',
+      'Collab requests, shared playlists and co-hosted shows sync to the account when MUSIC accepts them, and stay on this browser otherwise.',
+      'A co-hosted show plays the Mux playback URL when the browser can. Otherwise the stage file plays and the Mux URL is shown.',
+      'Offline downloads document the CORS header the video host must send. Same-origin files still save.',
+      'Capacitor store icons, splash, and signing placeholders for the owner’s Apple and Google accounts.',
+    ] },
     { version: '3.0.0', date: '2026-12-11', title: 'The video desk', points: [
       'Installable PWA with an app-like mobile layout, offline downloads of saved videos, picture-in-picture and Media Session controls. A Capacitor scaffold documents a native wrapper.',
       'Home feed rows: Continue watching, Because you watched, and new uploads from channels you follow.',
@@ -310,7 +349,7 @@
     if (memUrl[v.id]) URL.revokeObjectURL(memUrl[v.id]);
     memUrl[v.id] = URL.createObjectURL(blob);
     try {
-      const cache = await caches.open('wt-media-3.0.0');
+      const cache = await caches.open('wt-media-3.1.0');
       await cache.put(v.url, new Response(blob.slice(0), { headers: { 'Content-Type': blob.type || 'video/mp4' } }));
     } catch (e) { /* cache optional */ }
     updateLedger((s) => {
@@ -410,7 +449,7 @@
       <div class="set-row"><span>Saved videos</span><a class="btn sm" href="#/downloads">Downloads</a></div></div></section>
       <section class="set-sec"><div><h3>WUNDERLAND MUSIC</h3><p>Same account, separate library. Music links keep working when that site is down — they simply wait.</p></div><div><div class="set-row"><span>Open Music</span><a class="btn sm" href="${esc(musicOrigin())}" target="_blank" rel="noopener">music.wunderland.gg</a></div></div></section>
       <section class="set-sec"><div><h3>Sparks preview</h3><p>TV has no card processor. This switch turns on tipping and paid videos with a local Sparks balance. Set WT_MONETIZATION=1 in localStorage to keep it on. Real Sparks are bought on Music.</p></div><div>
-        <div class="set-row"><span>Preview monetization<small>${f.paymentsLive ? 'Server says payments are live.' : 'Off by default. Demo turns it on.'}</small></span><input type="checkbox" class="switch" data-preview ${f.on ? 'checked' : ''}></div>
+        <div class="set-row"><span>Wallet<small>${f.connected ? (f.paymentsLive ? 'MUSIC wallet, payments live.' : 'MUSIC answered. paymentsLive is off.') : 'MUSIC bridge is offline. Preview is local.'}</small></span><input type="checkbox" class="switch" data-preview ${f.on ? 'checked' : ''} ${f.connected ? 'disabled' : ''}></div>
         <div class="set-row"><span>Appearance follows the system when set to Match device. The top-bar glyph toggles Pearl and Graphite.</span><span class="muted">${esc(s.theme)}</span></div>
       </div></section>`;
   }
@@ -419,7 +458,12 @@
     return `<a href="#/studio?tab=monetize" class="${tab === 'monetize' ? 'on' : ''}">Monetize</a><a href="#/collab">Collab</a>`;
   }
 
-  function seedDemoLedger() {
+    function applyRemoteCollab(body) {
+      const merged = L().mergeCollab(bag(), body);
+      if (merged.source !== 'music') return;
+      saveBag((s) => { s.requests = merged.requests; s.members = merged.members; s.shows = merged.shows; });
+    }
+    function seedDemoLedger() {
     if (!WT.demo || !WT.demo.active || !WT.demo.state) return;
     const s = WT.demo.state;
     const cur = loadLedger();
@@ -435,6 +479,7 @@
   }
   function onBoot() {
     seedDemoLedger();
+    if (WT.bridge) WT.bridge.probe().then(() => { if (WT.bridge.connected()) WT.bridge.pullCollab().then(applyRemoteCollab).catch(() => {}); }).catch(() => {});
     installTabs();
     markTabs();
     rememberDownloads();
@@ -493,6 +538,21 @@
     },
     unlock(v) {
       const d = decorate(v);
+      if (WT.bridge && WT.bridge.connected()) {
+        return WT.bridge.unlock({ videoId: d.id, sparks: d.price || 0 }).then((body) => {
+          const bal = body.balance != null ? body.balance : balance();
+          saveBag((s) => { s.sparks = bal; s.sparked = bal; s.owned = Array.from(new Set((s.owned || []).concat([d.id]))); });
+          setBalance(bal);
+          return { ok: true, balance: bal };
+        }).catch((e) => {
+          const mismatch = e && e.status === 409 ? L().unlockMismatch(e.data, e.message) : null;
+          if (mismatch) {
+            saveLedger((() => { const s = loadLedger(); s.overlay = s.overlay || {}; s.overlay[d.id] = Object.assign({}, s.overlay[d.id], { price: mismatch.price, access: 'paid' }); saveLedger(s); return s; })());
+            return { ok: false, error: mismatch.message, price: mismatch.price };
+          }
+          return { ok: false, error: e.message };
+        });
+      }
       const r = L().applyUnlock({ balance: balance(), price: d.price, owned: ownedSet().has(d.id) });
       if (!r.ok) return r;
       saveBag((s) => {

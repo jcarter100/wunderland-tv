@@ -189,7 +189,9 @@
 
     P.load = function (v, opts = {}) {
       hideEnd();
-      if (cur && cur.id === v.id && video.src) { if (opts.t != null) seekTo(opts.t); return; }
+      const nextSrc = v.url || '';
+      const sameSrc = !nextSrc || (video.currentSrc && video.currentSrc.indexOf(nextSrc) !== -1) || (video.src && video.src.indexOf(nextSrc) !== -1);
+      if (cur && cur.id === v.id && video.src && sameSrc) { if (opts.t != null) seekTo(opts.t); return; }
       if (cur) WT.store.setPos(cur.id, video.currentTime, video.duration);
       cur = v; viewCounted = false; lastSave = 0; loopOne = false; video.loop = false;
       chapters = parseChapters(v.desc, v.duration);
