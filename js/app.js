@@ -6,6 +6,8 @@
   WT.applyTheme = function () {
     const s = st().settings; const dark = s.theme === 'graphite' || (s.theme === 'device' && matchMedia('(prefers-color-scheme: dark)').matches);
     document.documentElement.dataset.theme = dark ? 'graphite' : 'pearl';
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', dark ? '#0e0e0e' : '#f3f3f1');
     document.body.classList.toggle('reduce-motion', !!s.reduceMotion);
     document.body.classList.toggle('no-gray', !s.grayscale);
     document.body.classList.toggle('side-mini', !!s.sidebarMini);
@@ -15,9 +17,11 @@
   /* ---------- top bar ---------- */
   function topbar() {
     const acc = WT.store.me(); const unread = WT.store.notifications().filter((n) => n.unread).length;
-    $('#topbar').innerHTML = `<div class="tb-left"><button class="icon-btn" data-menu aria-label="Menu">${icon('menu')}</button><a class="logo" href="#/" aria-label="WUNDERLAND TV home">${logoMark()}<span class="logo-word"><b>WUNDERLAND TV</b></span></a></div>
+    $('#topbar').innerHTML = `<div class="tb-left"><button class="icon-btn" data-menu aria-label="Menu">${icon('menu')}</button><a class="logo" href="#/" aria-label="WUNDERLAND TV home">${logoMark()}<span class="logo-word"><b>WUNDERLAND</b><small>TV ${esc((WT.logic && WT.logic.VERSION) || '')}</small></span></a>${WT.glyph ? WT.glyph(5) : ''}</div>
       <div class="tb-center"><button class="icon-btn m-back" data-sclose aria-label="Close search" style="display:none">${icon('chevl')}</button><form class="search" role="search"><div class="search-box"><input id="q" name="q" autocomplete="off" placeholder="Search" aria-label="Search" value="${esc(new URLSearchParams(location.hash.split('?')[1] || '').get('q') || '')}"><button type="button" class="search-clear hidden" aria-label="Clear">${icon('close')}</button></div><button class="search-go" aria-label="Search">${icon('search')}</button><div class="suggest hidden"></div></form></div>
       <div class="tb-right"><button class="icon-btn m-search-btn" data-sopen aria-label="Search">${icon('search')}</button>
+        <button class="icon-btn" data-theme-toggle aria-label="Toggle dark mode" title="Dark mode">${icon(document.documentElement.dataset.theme === 'graphite' ? 'spark' : 'moon')}</button>
+        <a class="icon-btn music-jump" href="${esc((WT.logic && WT.logic.musicOrigin('', location.hostname)) || 'https://music.wunderland.gg')}" target="_blank" rel="noopener" aria-label="WUNDERLAND MUSIC" title="WUNDERLAND MUSIC">${icon('note')}</a>
         <button class="btn create" data-upload aria-label="Create">${icon('plus')}<span class="create-label">Create</span></button>
         <button class="icon-btn" data-bellpanel aria-label="Notifications">${icon('bell')}${acc && unread ? `<span class="badge">${unread > 9 ? '9+' : unread}</span>` : ''}</button>
         ${acc ? `<button class="avatar-btn" data-profile aria-label="Account">${WT.ui.accHex(acc, 34)}</button>` : `<button class="btn line" data-signin>${icon('user')} Sign in</button>`}</div>`;
@@ -57,6 +61,7 @@
   }
   document.addEventListener('click', (e) => {
     const t = e.target;
+    if (t.closest('[data-theme-toggle]')) { const s = st().settings; s.theme = document.documentElement.dataset.theme === 'graphite' ? 'pearl' : 'graphite'; WT.store.save(); WT.applyTheme(); topbar(); return; }
     if (t.closest('[data-menu]')) toggleSidebar();
     if (t.closest('#scrim')) document.body.classList.remove('drawer-open', 'side-forced');
     if (t.closest('[data-sopen]')) { $('#topbar').classList.add('searching'); $('#topbar .m-back').style.display = 'inline-grid'; setTimeout(() => $('#q').focus(), 20); }
@@ -106,14 +111,15 @@
     const chans = u ? u.subs.map((id) => WT.store.getChannel(id)).filter(Boolean) : [];
     const newIds = new Set(WT.store.notifications().filter((n) => n.unread && n.vid).map((n) => n.ch && n.ch.id));
     const exploreCats = currentCats(); lastCatsKey = exploreCats.join('|');
-    $('#sidebar').innerHTML = `<div class="side-sec rail-sec">${item('#/', icon('home'), 'Home')}${item('#/snips', icon('shorts'), 'Snips')}${item('#/subscriptions', icon('subs'), 'Subscriptions')}${item('#/library', icon('library'), 'You')}</div>
+    const musicHref = (WT.logic && WT.logic.musicOrigin('', location.hostname)) || 'https://music.wunderland.gg';
+    $('#sidebar').innerHTML = `<div class="side-sec rail-sec">${item('#/', icon('home'), 'Home')}${item('#/snips', icon('shorts'), 'Snips')}${item('#/subscriptions', icon('subs'), 'Subscriptions')}${item('#/live', icon('spark'), 'Live')}${item('#/library', icon('library'), 'You')}</div>
       ${acc ? `<div class="side-sec"><div class="side-title">You ›</div>${item('#/channel/' + acc.ch, icon('user'), 'Your channel')}${item('#/history', icon('history'), 'History')}${item('#/playlists', icon('playlist'), 'Playlists')}${item('#/studio', icon('studio'), 'Your videos')}${item('#/playlist/WL', icon('clock'), 'Watch later')}${item('#/playlist/LL', icon('like'), 'Liked videos')}
         ${u.playlists.slice(0, 5).map((p) => item('#/playlist/' + p.id, icon('list'), p.name)).join('')}</div>
         <div class="side-sec"><div class="side-title">Subscriptions</div>${chans.map((c) => item('#/channel/' + c.id, WT.ui.chHex(c, 24), c.name, newIds.has(c.id) ? '<span class="dot" title="New videos"></span>' : '')).join('') || '<p class="muted" style="padding:0 12px;font-size:12.5px">No subscriptions yet.</p>'}${chans.length ? item('#/subscriptions/manage', icon('list'), 'All subscriptions') : ''}</div>`
         : `<div class="side-sec side-signin">Sign in to like videos, comment, and subscribe.<br><button class="btn line" data-signin>${icon('user')} Sign in</button></div>`}
       ${exploreCats.length ? `<div class="side-sec"><div class="side-title">Explore</div>${exploreCats.map((c) => item('#/home?c=' + encodeURIComponent(c), icon(CAT_ICON[c] || 'hex'), c)).join('')}</div>` : ''}
-      <div class="side-sec">${item('#/settings', icon('gear'), 'Settings')}<a class="side-item" href="#" data-shortcuts>${icon('keyboard')}<span>Shortcuts</span></a></div>
-      <div class="side-foot"><b>WUNDERLAND TV</b>About · Press · Terms · Privacy<br>A video platform in the Wunderland style.<br>© ${new Date().getFullYear()} WUNDERLAND TV · tv.wunderland.gg</div>`;
+      <div class="side-sec">${item('#/collab', icon('users'), 'Collab')}${item('#/downloads', icon('download'), 'Downloads')}${item('#/changelog', icon('list'), 'Changelog')}${item('#/settings', icon('gear'), 'Settings')}<a class="side-item" href="${esc(musicHref)}" target="_blank" rel="noopener">${icon('note')}<span>WUNDERLAND MUSIC</span></a><a class="side-item" href="#" data-shortcuts>${icon('keyboard')}<span>Shortcuts</span></a></div>
+      <div class="side-foot"><b>WUNDERLAND TV ${esc((WT.logic && WT.logic.VERSION) || '')}</b>About · Press · Terms · Privacy<br>A video platform in the Wunderland style.<br>© ${new Date().getFullYear()} WUNDERLAND TV · tv.wunderland.gg</div>`;
     markActive();
   }
   function markActive() {
@@ -149,6 +155,7 @@
     try { cleanup = fn(main, parts, q) || null; } catch (e) { console.error(e); main.innerHTML = `<div class="page"><div class="empty"><div class="display">Something <em>broke.</em></div><p>${esc(e.message)}</p><a class="btn" href="#/">Home</a></div></div>`; }
     if (view !== 'snips') window.scrollTo(0, 0);
     if (currentCats().join('|') !== lastCatsKey) sidebar(); else markActive();
+    if (WT.v3) WT.v3.onRoute(view);
     const inp = $('#q'); if (inp && view === 'results') inp.value = q.get('q') || ''; else if (inp && document.activeElement !== inp) inp.value = '';
     maybeRefresh(view);
   };
@@ -202,6 +209,7 @@
     document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
     window.addEventListener('hashchange', WT.route);
     WT.route();
+    if (WT.v3) WT.v3.onBoot();
     // allow dropping a video anywhere to start an upload
     document.addEventListener('dragover', (e) => { if (e.dataTransfer && [...e.dataTransfer.types].includes('Files') && !document.querySelector('.modal-back')) e.preventDefault(); });
     document.addEventListener('drop', (e) => { if (document.querySelector('.modal-back')) return; const f = e.dataTransfer && e.dataTransfer.files[0]; if (f && /^video\//.test(f.type)) { e.preventDefault(); WT.upload(f); } });

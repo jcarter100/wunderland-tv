@@ -49,6 +49,8 @@
     const tick = WT.store.allChannels().map((c) => c.name).concat(['Now open for uploads', 'Precision playback', 'Your films, your channel', 'Where stories become systems']);
     let html = st().settings.ticker ? `<div class="ticker" aria-hidden="true"><div class="ticker-track">${tick.concat(tick).map((t) => `<span>${esc(t)}</span>`).join('')}</div></div>` : '';
     if (vids.length) html += `<div class="chips-wrap"><div class="chips">${cats.map((c) => `<button class="chip ${c === cat ? 'on' : ''}" data-cat="${esc(c)}">${esc(c)}</button>`).join('')}</div></div>`;
+    const personal = cat === 'All' && WT.feed ? WT.feed.homeHTML() : '';
+    if (personal) html += personal;
     const shortsShelf = () => `<section class="shelf"><div class="shelf-head"><h2>${icon('shorts')} Snips</h2><a class="btn line sm" href="#/snips">View all →</a></div><div class="shorts-row">${shorts.slice(0, 6).map((v, i) => WT.ui.scard(v, i)).join('')}</div></section>`;
     if (!vids.length) {
       const chans = WT.store.allChannels();
@@ -67,7 +69,7 @@
     const on = main.querySelector('.chip.on'); if (on) on.scrollIntoView({ inline: 'center', block: 'nearest' });
   };
   function footer() {
-    return `<footer class="foot"><div><b>WUNDERLAND TV</b><br>The Wunderland video platform.</div><div>Every video here is uploaded by a member of the community. Create a channel to publish, comment and subscribe.</div><div><a href="#/settings">Settings</a> · <a href="#" data-shortcuts>Shortcuts</a></div></footer>`;
+    return `<footer class="foot"><div><b>WUNDERLAND TV</b> · <a href="#/changelog">${esc((WT.logic && WT.logic.VERSION) || '3.0.0')}</a><br>The Wunderland video platform.</div><div>Every video here is uploaded by a member of the community. Create a channel to publish, comment and subscribe.</div><div><a href="#/settings">Settings</a> · <a href="#/downloads">Downloads</a> · <a href="#" data-shortcuts>Shortcuts</a></div></footer>`;
   }
   WT.footer = footer;
 
@@ -95,8 +97,16 @@
         <div class="desc"></div><section class="comments"></section></div>
       <aside class="w-side"></aside></div>`;
     const P = WT.player;
-    P.mount(main.querySelector('.player-slot'));
-    P.load(v, { t: q.get('t') != null ? +q.get('t') : undefined });
+    const locked = WT.v3 && WT.v3.lockOf(v);
+    if (locked) {
+      if (P.current) P.stop();
+      main.querySelector('.player-slot').innerHTML = WT.v3.gateHTML(v);
+      const unlock = main.querySelector('[data-unlock]');
+      if (unlock) unlock.onclick = () => { const r = WT.v3.unlock(v); if (!r.ok) WT.toast(r.error); else { WT.toast('Unlocked'); WT.route(); } };
+    } else {
+      P.mount(main.querySelector('.player-slot'));
+      P.load(v, { t: q.get('t') != null ? +q.get('t') : undefined });
+    }
     P.setTheaterIcon(!!st().settings.theater);
     P.setListMode(!!pl);
     P.onTheater = () => { st().settings.theater = !st().settings.theater; WT.store.save(); main.querySelector('.watch').classList.toggle('theater', st().settings.theater); P.setTheaterIcon(st().settings.theater); };
@@ -177,6 +187,7 @@
     });
     side.addEventListener('change', (e) => { if (e.target.matches('[data-auto]')) { st().settings.autoplay = e.target.checked; WT.store.save(); WT.player.video.dispatchEvent(new Event('ratechange')); WT.emit('autoplay'); } });
     paintOwner(); paintActions(); paintDesc(false); paintSide();
+    if (WT.v3) WT.v3.wireWatch(main, v);
     const onSubs = () => paintOwner(); const onView = () => paintDesc(desc.classList.contains('open'));
     const onAuto = () => { const s = side.querySelector('[data-auto]'); if (s) s.checked = st().settings.autoplay; };
     const onChap = () => { paintDesc(true); desc.scrollIntoView({ behavior: 'smooth', block: 'center' }); };

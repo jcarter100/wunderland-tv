@@ -128,7 +128,7 @@
     const acc = WT.store.me();
     if (!acc) { main.innerHTML = `<div class="page">${WT.ui.empty({ icon: 'studio', title: 'Studio', em: 'awaits.', text: 'Sign in to upload videos and manage your channel.', actions: `<button class="btn solid lg" data-signin>${icon('user')} Sign in</button>` })}</div>`; return; }
     const tab = q.get('tab') || 'videos';
-    if (tab === 'analytics' || tab === 'reports') return studioExtra(main, acc, tab);
+    if (tab === 'analytics' || tab === 'reports' || tab === 'monetize') return studioExtra(main, acc, tab);
     const mine = WT.store.myVideos();
     const ch = WT.store.getChannel(acc.ch) || { subs: 0 };
     const list = mine.filter((v) => (tab === 'shorts' ? v.short : !v.short));
@@ -151,9 +151,10 @@
     });
     document.title = 'Studio — WUNDERLAND TV';
   };
-  const studioTabsExtra = (tab) => `<a href="#/studio?tab=analytics" class="${tab === 'analytics' ? 'on' : ''}">Analytics</a>${WT.store.isAdmin() ? `<a href="#/studio?tab=reports" class="${tab === 'reports' ? 'on' : ''}">Reports</a>` : ''}`;
+  const studioTabsExtra = (tab) => `<a href="#/studio?tab=analytics" class="${tab === 'analytics' ? 'on' : ''}">Analytics</a>${WT.v3 ? WT.v3.studioTabs(tab) : ''}${WT.store.isAdmin() ? `<a href="#/studio?tab=reports" class="${tab === 'reports' ? 'on' : ''}">Reports</a>` : ''}`;
   function studioExtra(main, acc, tab) {
-    const head = `<div class="studio-head"><div><div class="eyebrow" style="margin-bottom:10px">WUNDERLAND TV Studio</div><h1 class="page-title" style="margin:0">${tab === 'analytics' ? 'Channel <em>analytics.</em>' : 'Moderation <em>queue.</em>'}</h1><p class="muted" style="margin:8px 0 0">${esc(acc.name)} · ${esc(acc.handle)}</p></div>
+    const headTitle = tab === 'analytics' ? 'Channel <em>analytics.</em>' : tab === 'monetize' ? 'Sparks <em>preview.</em>' : 'Moderation <em>queue.</em>';
+    const head = `<div class="studio-head"><div><div class="eyebrow" style="margin-bottom:10px">WUNDERLAND TV Studio</div><h1 class="page-title" style="margin:0">${headTitle}</h1><p class="muted" style="margin:8px 0 0">${esc(acc.name)} · ${esc(acc.handle)}</p></div>
       <div style="display:flex;gap:8px"><a class="btn" href="#/channel/${esc(acc.ch)}">${icon('user')} View channel</a><button class="btn solid" data-upload>${icon('upload')} Upload</button></div></div>
       <nav class="tabs"><a href="#/studio">Videos</a><a href="#/studio?tab=shorts">Snips</a>${studioTabsExtra(tab)}</nav>`;
     main.innerHTML = `<div class="page">${head}<div data-body><p class="muted">Loading…</p></div>${WT.footer()}</div>`;
@@ -162,17 +163,30 @@
     if (tab === 'analytics') {
       WT.store.analytics().then((a) => {
         if (location.hash !== at) return;
-        const days = []; const map = new Map(a.days.map((d) => [d.day, d.views]));
-        for (let i = 27; i >= 0; i--) { const d = new Date(Date.now() - i * 86400000).toISOString().slice(0, 10); days.push([d, map.get(d) || 0]); }
-        const max = Math.max(1, ...days.map((d) => d[1])); const sum = days.reduce((s, d) => s + d[1], 0);
-        body.innerHTML = `<div class="stats"><div><b>${fmtCount(a.subs)}</b><span>Subscribers</span></div><div><b>${fmtCount(a.totals.views)}</b><span>Lifetime views</span></div><div><b>${fmtCount(sum)}</b><span>Views · last 28 days</span></div><div><b>${fmtCount(a.totals.likes)}</b><span>Likes · ${fmtCount(a.totals.comments)} comments</span></div><div><b>${a.totals.videos - a.totals.snips} · ${a.totals.snips}</b><span>Videos · Snips</span></div><div><b>${fmtCount(a.remixes)}</b><span>Snips using your sounds</span></div></div>
-          <h3 style="font-family:var(--display);margin:26px 0 10px">Views per day</h3>
-          <div class="spark-bars" role="img" aria-label="Views per day for the last 28 days" style="display:flex;align-items:flex-end;gap:3px;height:140px;border-bottom:1px solid var(--line)">${days.map(([d, n]) => `<i title="${d}: ${n} views" style="flex:1;background:var(--ink);opacity:${n ? 0.85 : 0.12};height:${Math.max(2, (n / max) * 100)}%"></i>`).join('')}</div>
-          <p class="muted" style="font-size:12.5px">Counted views only (one per viewer per video every 6 hours). Daily counts start from this release.</p>
-          <h3 style="font-family:var(--display);margin:26px 0 10px">Top content</h3>
-          ${a.top.length ? `<div class="table-wrap"><table class="table"><thead><tr><th>Title</th><th>Type</th><th>Views</th><th>Likes</th></tr></thead><tbody>${a.top.map((v) => `<tr><td><a href="${v.short ? '#/snips/' : '#/watch/'}${esc(v.id)}">${esc(v.title)}</a></td><td>${v.short ? 'Snip' : 'Video'}</td><td>${fmtFull(v.views)}</td><td>${fmtFull(v.likes)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">Nothing published yet.</p>'}
-          <h3 style="font-family:var(--display);margin:26px 0 10px">Storage</h3><p class="muted">You are using ${a.storage.mineMb} MB of your ${a.storage.userQuotaMb} MB. WUNDERLAND TV as a whole: ${a.storage.usedMb} of ${a.storage.quotaMb} MB.</p>`;
+        body.innerHTML = WT.v3 ? WT.v3.analyticsHTML(a) : `<p class="muted">${fmtCount((a.totals && a.totals.views) || 0)} lifetime views.</p>`;
       }).catch((e) => { body.innerHTML = `<p><b>${esc(e.message)}</b></p>`; });
+    } else if (tab === 'monetize') {
+      body.innerHTML = WT.v3 ? WT.v3.monetizeHTML() : '';
+      body.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-price]'); if (!b) return;
+        const id = b.closest('tr').dataset.id;
+        const cur = WT.store.getVideo(id);
+        WT.ui.prompt('Access', 'Sparks price (0 = free)', String((WT.v3.decorate(cur).price) || 0), 'Save', (val) => {
+          const price = Math.max(0, Math.round(Number(val) || 0));
+          const access = price > 0 ? 'paid' : 'free';
+          if (WT.demo && WT.demo.active) WT.demo.setAccess(id, { access, price });
+          else {
+            try {
+              const raw = JSON.parse(localStorage.getItem('wunderlandtv.v3') || '{}');
+              raw.overlay = raw.overlay || {};
+              raw.overlay[id] = Object.assign({}, raw.overlay[id], { access, price });
+              localStorage.setItem('wunderlandtv.v3', JSON.stringify(raw));
+            } catch (err) { /* ignore */ }
+          }
+          WT.toast(price ? 'Marked paid on this browser' : 'Marked free');
+          WT.route();
+        });
+      });
     } else {
       const load = () => WT.store.reports().then((r) => {
         if (location.hash !== at) return;
@@ -237,6 +251,7 @@
         ${u ? `<div class="set-row"><span>Watch history<small>${u.history.length} videos</small></span><span style="display:flex;gap:6px"><button class="btn sm" data-x="pausehist">${u.historyPaused ? 'Resume' : 'Pause'}</button><button class="btn sm" data-x="clearhist">Clear</button></span></div>
         <div class="set-row"><span>Search history<small>${u.searches.length} searches</small></span><button class="btn sm" data-x="clearsearch">Clear</button></div>
         <div class="set-row"><span>“Not interested” videos<small>${u.hidden.length} hidden</small></span><button class="btn sm" data-x="unhide">Restore</button></div>` : '<p class="muted">Sign in to manage history.</p>'}</div></section>
+      ${WT.v3 ? WT.v3.settingsExtra() : ''}
       ${acc ? `<section class="set-sec"><div><h3>Data</h3><p>Download your WUNDERLAND TV data, or delete your TV channel (videos and files, comments, playlists, history). Your WUNDERLAND Account (email, password, music profile) is managed on <a href="${esc(WT.account.manageUrl())}" target="_blank" rel="noopener">music.wunderland.gg/account</a> — deleting it there also deletes your TV channel.</p></div><div>
         <div class="set-row"><span>Export my data (JSON)</span><button class="btn sm" data-x="export">${icon('download')} Export</button></div>
         <div class="set-row"><span>Delete TV channel<small>This can’t be undone.</small></span><button class="btn sm" data-x="delacc">${icon('trash')} Delete channel</button></div></div></section>` : ''}${WT.footer()}</div>`;

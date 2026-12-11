@@ -1,0 +1,10 @@
+{
+  "appId": "gg.wunderland.tv",
+  "appName": "WUNDERLAND TV",
+  "webDir": "..",
+  "server": {
+    "androidScheme": "https",
+    "hostname": "tv.wunderland.gg"
+  },
+  "backgroundColor": "#0e0e0e"
+}

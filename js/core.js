@@ -71,12 +71,14 @@ window.WT = window.WT || {};
     globe: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18', hide: 'M4 4l16 16M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z', info: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v6M12 7.5h.01',
     trend: 'M3 17l6-6 4 4 8-8M15 7h6v6', spark: 'M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6', speed: 'M12 20a8 8 0 1 1 8-8M12 12l4-4M19 17l3 0M17.5 20.5l1.5-2',
     download: 'M12 4v12M6 10l6 6 6-6M4 20h16', queue: 'M3 6h14M3 11h14M3 16h7M14 15l7 3.5-7 3.5z', up: 'M12 19V5M6 11l6-6 6 6', down: 'M12 5v14M6 13l6 6 6-6', hex: 'M7.5 3h9l4.5 9-4.5 9h-9L3 12z',
+    pip: 'M3 5h18v14H3zM13 11h6v6h-6z',
   };
   const icon = (n, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${P[n] || P.hex}"/></svg>`;
   const logoMark = () => `<svg class="logo-mark" viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="lg-hex" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fdfdfb"/><stop offset=".55" stop-color="#bdbdb9"/><stop offset="1" stop-color="#efefec"/></linearGradient></defs><path d="M10 3h20l10 17-10 17H10L0 20z" fill="url(#lg-hex)" stroke="#6f6f6c" stroke-width="1"/><path d="M16 13v14l12-7z" fill="#1c1c1c"/></svg>`;
   const verified = () => `<svg class="verified" viewBox="0 0 24 24" aria-label="Verified"><path d="M7.5 2h9l4.5 10-4.5 10h-9L3 12z" fill="currentColor"/><path d="M8 12.5l2.7 2.7L16.5 9" stroke="var(--bg)" stroke-width="2" fill="none"/></svg>`;
 
   /* ---------- site identity ---------- */
+  WT.VERSION = '3.0.0';
   WT.SITE = { name: 'WUNDERLAND TV', url: (window.WT_CONFIG && window.WT_CONFIG.siteUrl) || location.origin + '/' };
   // absolute, canonical link for sharing (hash routes); the app itself keeps using relative paths
   WT.shareURL = (hash) => WT.SITE.url + (hash ? (hash[0] === '#' ? hash : '#' + hash) : '');
