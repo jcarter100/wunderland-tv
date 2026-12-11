@@ -6,13 +6,11 @@ import { readFileSync } from 'node:fs';
 const require = createRequire(import.meta.url);
 const L = require('../js/logic.js');
 
-test('3.1.0 is the displayed version', () => {
-  assert.equal(L.VERSION, '3.1.0');
-  const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
-  assert.equal(pkg.version, '3.1.0');
+test('bridge client is on the page and 3.1 stays in the changelog', () => {
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  assert.match(html, /js\/bridge\.js\?v=3\.1\.0/);
+  assert.match(html, /js\/bridge\.js\?v=3\.2\.0/);
   assert.match(readFileSync(new URL('../CHANGELOG.md', import.meta.url), 'utf8'), /## 3\.1\.0/);
+  assert.equal(L.interpretBridge({ ok: true, version: '3.1.0', wallet: { balance: 1, paymentsLive: true } }).paymentsLive, true);
 });
 
 test('bridge probe replaces preview only when MUSIC answers', () => {

@@ -1,5 +1,17 @@
 # WUNDERLAND TV changelog
 
+## 3.2.0 — 2026-12-11
+
+Discovery and community.
+
+- Wrapped recap for the viewer and the creator, with a shareable link.
+- Radio stations seeded from a video, mixing TV titles with a WUNDERLAND MUSIC track link.
+- Fan club tiers paid in Sparks when the MUSIC wallet answers. Members-only videos stay locked until you join.
+- Events and premieres with RSVP. A reminder appears in Alerts during the hour before.
+- Notification center. Web push stays off unless MUSIC sends a push key.
+- Schedule a video off Home until a time, and save a clip as a start and end. The server does not store either yet.
+- Search filters for genre and mood. MUSIC results are a link that still works if that site is down.
+
 ## 3.1.0 — 2026-12-11
 
 Connected.
