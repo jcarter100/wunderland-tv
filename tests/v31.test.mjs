@@ -18,6 +18,9 @@ test('3.1.0 is the displayed version', () => {
 test('bridge probe replaces preview only when MUSIC answers', () => {
   const off = L.interpretBridge(null);
   assert.equal(off.connected, false);
+  const signedOut = L.interpretBridge({ ok: false, error: 'Sign in with your WUNDERLAND Account.', wallet: { balance: 0, paymentsLive: false }, push: null });
+  assert.equal(signedOut.connected, false);
+  assert.equal(signedOut.paymentsLive, false);
   assert.equal(L.interpretBridge({ ok: false }).connected, false);
   const live = L.interpretBridge({ ok: true, version: '3.1.0', wallet: { balance: 80, paymentsLive: true }, push: { publicKey: 'abc' } });
   assert.equal(live.connected, true);
@@ -37,7 +40,12 @@ test('Mux playback falls back when the browser cannot play HLS', () => {
   const no = L.pickPlayback(show, false);
   assert.equal(no.mode, 'mux-unsupported');
   assert.equal(no.src, '/assets/demo/reel.mp4');
+  assert.equal(L.pickPlayback({ playbackUrl: null, fallbackUrl: '/a.mp4' }, true).mode, 'stage');
   assert.equal(L.pickPlayback({ fallbackUrl: '/a.mp4' }, false).mode, 'stage');
+  const mismatch = L.unlockMismatch({ error: 'This video costs 40 Sparks.' }, '');
+  assert.equal(mismatch.price, 40);
+  assert.match(mismatch.message, /40/);
+  assert.equal(L.unlockMismatch({ error: 'Not enough Sparks.' }, ''), null);
   assert.equal(L.pickPlayback({ playbackUrl: 'https://cdn.example/live.mp4', fallbackUrl: '/a.mp4' }, false).mode, 'mux');
 });
 

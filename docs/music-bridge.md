@@ -1,18 +1,26 @@
 # MUSIC bridge (TV 3.1)
 
-`docs/tv-api.md` was not on a WUNDERLAND MUSIC branch when this release was built. TV calls the contract below on the account origin (`WT.account.tvApi`, already the CORS surface for `tv.wunderland.gg`). If the route is missing, times out, or errors, TV keeps the 3.0 local preview and does not charge anything.
+This matches MUSIC `docs/tv-api.md`. TV calls the account origin (`WT.account.tvApi`). If the route is missing, times out, or errors, TV keeps the local preview and does not charge anything.
 
 When MUSIC publishes `docs/tv-api.md`, compare it to this file. Paths are all under `/api/tv`.
 
 ## Probe
 
-`GET /api/tv/bridge` with credentials.
+`GET /api/tv/bridge` with `credentials: 'include'`.
+
+Signed in:
 
 ```json
 { "ok": true, "version": "3.1.0", "wallet": { "balance": 240, "paymentsLive": true }, "push": null }
 ```
 
-`paymentsLive: true` replaces preview mode. A body with `ok: false`, HTTP 404, or a network error leaves preview mode on.
+Signed out, MUSIC returns HTTP 200 `{ "ok": false }`. TV treats that as preview and charges nothing. `push` is `{ "publicKey" }` only when MUSIC has `VAPID_PUBLIC_KEY`; otherwise `null`.
+
+Writes send `credentials: 'include'` (the shared `wl_session` cookie on `.wunderland.gg`) and `X-CSRF-Token` from `GET /api/account/sso/csrf`.
+
+`POST /api/tv/bridge/unlock` charges `videos.price_sparks`. If the Sparks amount TV sends does not match, MUSIC returns 409 and `This video costs N Sparks.` TV stores that price and shows the message. Club joins charge the amount TV sends, minimum 10 Sparks, and return `member: { tier, channel, until }`.
+
+`playbackUrl` on a show may be null when Mux is not configured. TV keeps the stage file.
 
 ## Wallet
 

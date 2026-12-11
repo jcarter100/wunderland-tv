@@ -37,19 +37,24 @@
 
   async function send(method, path, data) {
     if (!connected()) throw Object.assign(new Error('WUNDERLAND MUSIC is not connected.'), { status: 0 });
-    if (method !== 'GET') await WT.account.ensureCsrf();
-    const headers = {};
-    if (data !== undefined) headers['Content-Type'] = 'application/json';
-    if (method !== 'GET' && WT.account.csrf()) headers['X-CSRF-Token'] = WT.account.csrf();
     let r;
     try {
+      const headers = {};
+      if (method !== 'GET') {
+        await WT.account.ensureCsrf();
+        const token = WT.account.csrf();
+        if (!token) throw Object.assign(new Error('Missing CSRF token from /api/account/sso/csrf.'), { status: 0 });
+        headers['X-CSRF-Token'] = token;
+      }
+      if (data !== undefined) headers['Content-Type'] = 'application/json';
       r = await fetch(WT.account.tvApi + path, { method, credentials: 'include', headers, body: data !== undefined ? JSON.stringify(data) : undefined });
     } catch (e) {
+      if (e && e.status === 0 && /CSRF/.test(e.message || '')) throw e;
       state.status = 'offline';
       throw Object.assign(new Error('WUNDERLAND MUSIC is unreachable. Nothing was charged.'), { status: 0 });
     }
     const body = await r.json().catch(() => ({}));
-    if (!r.ok) throw Object.assign(new Error((body && body.error) || 'MUSIC declined this (' + r.status + ').'), { status: r.status });
+    if (!r.ok) throw Object.assign(new Error((body && body.error) || 'MUSIC declined this (' + r.status + ').'), { status: r.status, data: body });
     if (body && body.balance != null) state.balance = body.balance;
     else if (body && body.wallet && body.wallet.balance != null) state.balance = body.wallet.balance;
     return body;

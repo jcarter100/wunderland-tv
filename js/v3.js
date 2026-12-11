@@ -544,7 +544,14 @@
           saveBag((s) => { s.sparks = bal; s.sparked = bal; s.owned = Array.from(new Set((s.owned || []).concat([d.id]))); });
           setBalance(bal);
           return { ok: true, balance: bal };
-        }).catch((e) => ({ ok: false, error: e.message }));
+        }).catch((e) => {
+          const mismatch = e && e.status === 409 ? L().unlockMismatch(e.data, e.message) : null;
+          if (mismatch) {
+            saveLedger((() => { const s = loadLedger(); s.overlay = s.overlay || {}; s.overlay[d.id] = Object.assign({}, s.overlay[d.id], { price: mismatch.price, access: 'paid' }); saveLedger(s); return s; })());
+            return { ok: false, error: mismatch.message, price: mismatch.price };
+          }
+          return { ok: false, error: e.message };
+        });
       }
       const r = L().applyUnlock({ balance: balance(), price: d.price, owned: ownedSet().has(d.id) });
       if (!r.ok) return r;

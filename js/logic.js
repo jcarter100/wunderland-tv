@@ -254,6 +254,15 @@
     return v.cat === 'Music';
   }
 
+  function unlockMismatch(body, message) {
+    const text = (body && body.error) || message || '';
+    const fromField = body && (body.priceSparks != null ? body.priceSparks : body.price_sparks);
+    const parsed = /costs\s+(\d+)\s+Sparks/i.exec(String(text));
+    const price = Number.isFinite(Number(fromField)) ? Number(fromField) : (parsed ? Number(parsed[1]) : null);
+    if (price == null) return null;
+    return { price, message: text || ('This video costs ' + price + ' Sparks.') };
+  }
+
   function interpretBridge(body) {
     if (!body || typeof body !== 'object' || body.ok === false) return { connected: false, paymentsLive: false, balance: null, push: null, version: '' };
     const wallet = body.wallet || {};
@@ -383,6 +392,6 @@
     VERSION, DAY, SOURCES, emptySources, thumb, buildShelves, similarVideos, dayKey, fillDays, analyticsModel, chartPoints,
     bumpSource, classifyLanding, addWatchSeconds, monetizationState, applyTip, applyUnlock, lockState,
     createRequest, respondRequest, applyAccepted, canEditPlaylist, musicOrigin, musicListenUrl, musicNote, isMusicVideo, createDemoState,
-    interpretBridge, pickPlayback, downloadCors, mergeCollab,
+    interpretBridge, pickPlayback, downloadCors, mergeCollab, unlockMismatch,
   };
 });

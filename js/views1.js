@@ -103,7 +103,7 @@
       main.querySelector('.player-slot').innerHTML = WT.v3.gateHTML(v);
       const unlock = main.querySelector('[data-unlock]');
       if (unlock) unlock.onclick = () => {
-        const done = (r) => { if (!r || !r.ok) WT.toast((r && r.error) || 'Could not unlock'); else { WT.toast('Unlocked'); WT.route(); } };
+        const done = (r) => { if (!r || !r.ok) { WT.toast((r && r.error) || 'Could not unlock'); if (r && r.price != null) WT.route(); } else { WT.toast('Unlocked'); WT.route(); } };
         const r = WT.v3.unlock(v);
         if (r && r.then) r.then(done, (e) => WT.toast(e.message)); else done(r);
       };
